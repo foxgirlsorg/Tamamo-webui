@@ -1,59 +1,77 @@
-import { ArrowDown, ArrowUp, ChevronRight, Copy, Plus, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown, ChevronUp, Copy, GripVertical, Plus, Trash2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { Field, NumberField } from '@/components/fields'
+import { Pill, type Tone } from '@/components/pill'
+import { Segmented } from '@/components/segmented'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
-import { Field, NumberField } from '@/components/fields'
-import { useDraft, useScope } from '@/lib/draft-context'
 import { getAtPath, setAtPath } from '@/lib/config'
+import { canVerify, ruleAgents } from '@/lib/crawlers'
+import { useDraft, useScope } from '@/lib/draft-context'
 import { formatNumber } from '@/lib/i18n'
+import type { Action, CrawlerList, Protection, Rule } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import type { Action, Protection, Rule } from '@/lib/types'
 
 import { METHODS, ruleSummary } from './helpers'
-import { ActionBadge } from './rich'
 import { TagField } from './tag-input'
 
-interface RuleCardProps {
+export const ACTION_TONE: Record<Action, Tone> = { allow: 'green', challenge: 'grey', block: 'red' }
+
+interface RuleRowProps {
   rule: Rule
   index: number
   total: number
   /** Draft path of the rule list ("rules" or "sites.2.rules"). */
   listPath: string
+  lists: CrawlerList[]
+  /** Matches counted by the statistics; null while they are off. */
+  matches: number | null
   open: boolean
   onOpenChange: (open: boolean) => void
   onMove: (to: number) => void
   onDuplicate: () => void
   onDelete: () => void
+  drag: {
+    start: () => void
+    drop: () => void
+  }
 }
 
-/** One rule in the ordered list: header with switch and actions, editor when open. */
-export function RuleCard({
+/** One rule: a row that opens into verification, action, order and conditions. */
+export function RuleRow({
   rule,
   index,
   total,
   listPath,
+  lists,
+  matches,
   open,
   onOpenChange,
   onMove,
   onDuplicate,
   onDelete,
-}: RuleCardProps) {
+  drag,
+}: RuleRowProps) {
   const { t } = useTranslation()
   const { draft, setDraft } = useDraft()
   const { sectionPath } = useScope()
+  const [editing, setEditing] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const base = `${listPath}.${index}`
-  const untitled = t('rules.untitled')
-  const label = rule.name || untitled
+  const label = rule.name || t('rules.untitled')
   const effectiveDifficulty = getAtPath<Protection>(draft, sectionPath('protection'))?.difficulty ?? 0
   const fieldId = `rule-${rule.id}`
+
+  const agents = ruleAgents(rule)
+  const dnsOff = draft.crawlers.dns_off
+  const verifiable = agents.filter((a) => canVerify(a, lists, dnsOff))
+  const usesAgents = rule.action === 'allow' && agents.length > 0
 
   /** Writes one value into this rule (path relative to the rule). */
   const update = (path: string, value: unknown) => {
@@ -78,95 +96,121 @@ export function RuleCard({
     })
   }
 
-  const actionOptions: [Action, string][] = [
-    ['allow', t('rules.actionOpt.allow')],
-    ['challenge', t('rules.actionOpt.challenge')],
-    ['block', t('rules.actionOpt.block')],
-  ]
-
   return (
-    <Collapsible
-      role="listitem"
-      open={open}
-      onOpenChange={onOpenChange}
+    <li
       data-rule-id={rule.id}
-      className={cn(!rule.enabled && 'opacity-70')}
+      className={cn('border-b', dragging && 'opacity-50')}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={drag.drop}
     >
-      <Card className="gap-0 py-0">
-        <div className="flex flex-wrap items-center gap-3 p-3">
-          <span aria-hidden className="w-6 shrink-0 text-center font-mono text-sm tabular-nums text-muted-foreground">
-            {formatNumber(index + 1)}
-          </span>
-          <CollapsibleTrigger className="group flex min-w-0 flex-1 items-start gap-2 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-            <ChevronRight
-              aria-hidden
-              className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
-            />
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="truncate font-medium">{label}</span>
-                <ActionBadge action={rule.action} label={t(`action.${rule.action}`, { defaultValue: rule.action })} />
-                {!rule.enabled ? (
-                  <span className="rounded-md border px-2 py-0.5 text-xs text-muted-foreground">{t('common.off')}</span>
-                ) : null}
-              </span>
-              <span className="truncate text-sm text-muted-foreground">{ruleSummary(rule, t)}</span>
-            </span>
-          </CollapsibleTrigger>
+      <div className={cn('flex items-center gap-3 px-4 py-3', !rule.enabled && 'opacity-60')}>
+        <span
+          draggable
+          onDragStart={() => {
+            setDragging(true)
+            drag.start()
+          }}
+          onDragEnd={() => setDragging(false)}
+          className="cursor-grab text-muted-foreground"
+          aria-hidden
+        >
+          <GripVertical className="size-4" />
+        </span>
+        <span aria-hidden className="w-5 shrink-0 text-[13px] text-muted-foreground tabular-nums">
+          {index + 1}
+        </span>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => onOpenChange(!open)}
+          className="min-w-0 flex-1 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <span className="block truncate font-medium">{label}</span>
+          <span className="block truncate text-[13px] text-muted-foreground">{ruleSummary(rule, t)}</span>
+        </button>
+        {usesAgents ? (
+          <Pill tone={rule.verify ? 'green' : verifiable.length ? 'amber' : 'grey'} className="hidden sm:inline-flex">
+            {rule.verify ? t('rules.verified') : t('rules.nameOnly')}
+          </Pill>
+        ) : null}
+        <Pill tone={ACTION_TONE[rule.action]}>{t(`action.${rule.action}`)}</Pill>
+        {matches !== null ? (
+          <span className="hidden w-16 shrink-0 text-right text-[13px] tabular-nums md:block">{formatNumber(matches)}</span>
+        ) : null}
+        <Switch
+          checked={rule.enabled}
+          onCheckedChange={(v) => update('enabled', v)}
+          aria-label={t('rules.enabledLabel', { name: label })}
+        />
+      </div>
 
-          <div className="flex items-center gap-1">
-            <Switch
-              checked={rule.enabled}
-              onCheckedChange={(v) => update('enabled', v)}
-              aria-label={t('rules.enabledLabel', { name: label })}
+      {open ? (
+        <div className="space-y-3 px-4 pb-4 sm:pl-[76px]">
+          {usesAgents ? (
+            <div className="space-y-3 rounded-lg border p-4">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label htmlFor={`${fieldId}-verify`} className="font-semibold">
+                    {t('rules.verify')}
+                  </Label>
+                  <p className="mt-0.5 text-[13px] text-muted-foreground">
+                    {t('rules.canVerify', { n: formatNumber(verifiable.length), total: formatNumber(agents.length) })}
+                  </p>
+                </div>
+                <Switch id={`${fieldId}-verify`} checked={rule.verify} onCheckedChange={(v) => update('verify', v)} />
+              </div>
+              <ul className="flex flex-wrap gap-1.5">
+                {agents.map((a) => (
+                  <li
+                    key={a}
+                    className={cn(
+                      'rounded-md px-2 py-1 font-mono text-xs',
+                      verifiable.includes(a) ? 'bg-[#52525b] text-foreground' : 'bg-muted text-muted-foreground',
+                    )}
+                  >
+                    {a}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden className="size-2 rounded-[2px] bg-[#52525b]" />
+                  {t('rules.legendCan')}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden className="size-2 rounded-[2px] bg-muted" />
+                  {t('rules.legendName')}
+                </span>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[13px] text-muted-foreground">{t('rules.then')}</span>
+            <Segmented<Action>
+              label={t('rules.action')}
+              value={rule.action}
+              onChange={(v) => update('action', v)}
+              options={(['allow', 'challenge', 'block'] as const).map((v) => ({ value: v, label: t(`action.${v}`) }))}
             />
-            <Separator orientation="vertical" className="mx-1.5 h-6" />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              data-move="-1"
-              aria-label={t('common.moveUp')}
-              title={t('common.moveUp')}
-              disabled={index === 0}
-              onClick={() => onMove(index - 1)}
-            >
-              <ArrowUp aria-hidden />
+            <span className="grow" />
+            <Button variant="ghost" data-move="-1" disabled={index === 0} onClick={() => onMove(index - 1)}>
+              <ChevronUp aria-hidden />
+              {t('common.moveUp')}
             </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              data-move="1"
-              aria-label={t('common.moveDown')}
-              title={t('common.moveDown')}
-              disabled={index === total - 1}
-              onClick={() => onMove(index + 1)}
-            >
-              <ArrowDown aria-hidden />
+            <Button variant="ghost" data-move="1" disabled={index === total - 1} onClick={() => onMove(index + 1)}>
+              <ChevronDown aria-hidden />
+              {t('common.moveDown')}
             </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.duplicate')}
-              title={t('common.duplicate')}
-              onClick={onDuplicate}
-            >
-              <Copy aria-hidden />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('common.delete')}
-              title={t('common.delete')}
-              onClick={onDelete}
-            >
-              <Trash2 aria-hidden />
+            <Button variant="outline" aria-expanded={editing} onClick={() => setEditing(!editing)}>
+              {editing ? t('rules.closeConditions') : t('rules.editConditions')}
             </Button>
           </div>
-        </div>
 
-        <CollapsibleContent>
-          <CardContent className="space-y-5 border-t px-4 py-5">
-            <div className="grid gap-4 md:grid-cols-3">
+          {editing ? (
+            <div className="rounded-lg border p-4">
+          <div className="space-y-5">
+            <div className="grid gap-4 md:grid-cols-2">
               <Field id={`${fieldId}-name`} label={t('rules.name')}>
                 <Input
                   id={`${fieldId}-name`}
@@ -174,21 +218,6 @@ export function RuleCard({
                   onChange={(e) => update('name', e.currentTarget.value)}
                   autoComplete="off"
                 />
-              </Field>
-
-              <Field id={`${fieldId}-action`} label={t('rules.action')}>
-                <Select value={rule.action} onValueChange={(v) => update('action', v)}>
-                  <SelectTrigger id={`${fieldId}-action`} className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {actionOptions.map(([value, text]) => (
-                      <SelectItem key={value} value={value}>
-                        {text}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
               </Field>
 
               {rule.action === 'challenge' ? (
@@ -346,9 +375,22 @@ export function RuleCard({
                 <p className="text-xs text-muted-foreground">{t('rules.headersHelp')}</p>
               </div>
             </div>
-          </CardContent>
-        </CollapsibleContent>
-      </Card>
-    </Collapsible>
+              </div>
+              <p className="mt-5 text-xs text-muted-foreground">{t('rules.syntaxShort')}</p>
+              <div className="mt-4 flex justify-end gap-2">
+                <Button variant="ghost" onClick={onDuplicate}>
+                  <Copy aria-hidden />
+                  {t('common.duplicate')}
+                </Button>
+                <Button variant="ghost" className="text-destructive" onClick={onDelete}>
+                  <Trash2 aria-hidden />
+                  {t('common.delete')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
   )
 }

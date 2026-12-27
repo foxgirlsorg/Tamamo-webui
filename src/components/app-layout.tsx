@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
+import { Menu } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Outlet, useLocation } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 
 import { AppSidebar } from '@/components/app-sidebar'
+import { Mascot } from '@/components/mascot'
+import { UserAvatar } from '@/components/user-avatar'
 import { UnsavedBar } from '@/components/unsaved-bar'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
@@ -15,16 +18,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
-import { Separator } from '@/components/ui/separator'
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
+import { Button } from '@/components/ui/button'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { TopBarContext } from '@/lib/top-bar'
 import { api } from '@/lib/api'
 import { AUTH_STATE_KEY, CONFIG_QUERY_KEY, setSignInNotice } from '@/lib/auth'
 import { useDraft } from '@/lib/draft-context'
@@ -32,6 +29,16 @@ import { runningPages, useModulesInfo } from '@/lib/modules'
 import { HOME_PATH, NAV_ITEMS } from '@/lib/navigation'
 import type { AppState } from '@/lib/types'
 import { queryClient } from '@/lib/query-client'
+
+function MenuButton() {
+  const { t } = useTranslation()
+  const { toggleSidebar } = useSidebar()
+  return (
+    <Button variant="ghost" size="icon" aria-label={t('shell.menu')} onClick={toggleSidebar}>
+      <Menu aria-hidden />
+    </Button>
+  )
+}
 
 interface AppLayoutProps {
   state: AppState
@@ -45,11 +52,15 @@ export function AppLayout({ state }: AppLayoutProps) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const { dirty } = useDraft()
+  const isMobile = useIsMobile()
+  const [left, setLeft] = useState<HTMLElement | null>(null)
+  const [right, setRight] = useState<HTMLElement | null>(null)
+  const [phone, setPhone] = useState<HTMLElement | null>(null)
   const [confirmSignOut, setConfirmSignOut] = useState(false)
 
   const current = NAV_ITEMS.find((item) => pathname === item.path || pathname.startsWith(`${item.path}/`))
   const sectionTitle = current ? t(`nav.${current.key}`) : t('nav.overview')
-  // A module's own page sits under Modules in the breadcrumb.
+  // A module's own page is titled by the module.
   const modulePage = runningPages(useModulesInfo().data).find((p) => p.to === decodeURIComponent(pathname))
   const pageTitle = modulePage ? modulePage.page.title : sectionTitle
 
@@ -75,34 +86,34 @@ export function AppLayout({ state }: AppLayoutProps) {
 
   return (
     <SidebarProvider>
-      <AppSidebar username={state.username} version={state.version} onSignOut={requestSignOut} />
+      <AppSidebar
+        username={state.username}
+        displayName={state.name}
+        hasPicture={state.has_picture}
+        onSignOut={requestSignOut}
+      />
       <SidebarInset className="min-h-svh min-w-0">
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/80 px-4 backdrop-blur">
-          <SidebarTrigger className="-ml-1" />
-          <Separator orientation="vertical" className="mr-2 h-4" />
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem className="hidden sm:inline-flex">
-                <BreadcrumbLink href={`#${HOME_PATH}`}>Tamamo</BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator className="hidden sm:inline-flex" />
-              {modulePage && current ? (
-                <>
-                  <BreadcrumbItem className="hidden sm:inline-flex">
-                    <BreadcrumbLink href={`#${current.path}`}>{sectionTitle}</BreadcrumbLink>
-                  </BreadcrumbItem>
-                  <BreadcrumbSeparator className="hidden sm:inline-flex" />
-                </>
-              ) : null}
-              <BreadcrumbItem>
-                <BreadcrumbPage>{pageTitle}</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
+        <header className="sticky top-0 z-10 flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b bg-background px-4 py-2 md:px-6">
+          {/* Phones: wordmark on the left, avatar and menu on the right. */}
+          <Link to={HOME_PATH} className="flex items-center gap-2 md:hidden">
+            <Mascot />
+            <span className="text-base font-semibold tracking-tight">Tamamo</span>
+          </Link>
+          <SidebarTrigger className="-ml-2 hidden md:inline-flex" />
+          <div ref={setLeft} className="hidden items-center gap-2.5 text-muted-foreground md:flex" />
+          <div ref={setRight} className="ml-auto hidden text-[13px] text-muted-foreground lg:block" />
+          <div className="ml-auto flex items-center gap-2 md:hidden">
+            <Link to="/security" aria-label={state.name || state.username}>
+              <UserAvatar name={state.name || state.username} hasPicture={state.has_picture} />
+            </Link>
+            <MenuButton />
+          </div>
         </header>
 
-        <main className="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
-          {state.restart_required ? (
+        <main className="flex w-full max-w-[1248px] min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
+          {/* The top bar's controls sit above the screen on phones. */}
+          <div ref={setPhone} className="flex items-center justify-end gap-2.5 text-muted-foreground empty:hidden md:hidden" />
+          {state.restart_required && pathname !== HOME_PATH ? (
             <Alert>
               <AlertTitle>{t('shell.restartTitle')}</AlertTitle>
               <AlertDescription>
@@ -110,7 +121,9 @@ export function AppLayout({ state }: AppLayoutProps) {
               </AlertDescription>
             </Alert>
           ) : null}
-          <Outlet />
+          <TopBarContext.Provider value={{ left: isMobile ? phone : left, right }}>
+            <Outlet />
+          </TopBarContext.Provider>
         </main>
 
         <UnsavedBar />

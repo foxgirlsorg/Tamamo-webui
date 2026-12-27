@@ -3,24 +3,31 @@ import './i18n'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { AlertCircle, Ban, CircleCheck, Globe, Percent, ShieldCheck, ShieldOff, Timer, type LucideIcon } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 
 import { PageHeader } from '@/components/page-header'
+import { Pill, type Tone } from '@/components/pill'
+import { TopBar } from '@/components/top-bar'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { useDraft } from '@/lib/draft-context'
-import { formatNumber } from '@/lib/i18n'
-import type { Config, Named, SiteCounters, StatsSnapshot } from '@/lib/types'
+import { formatNumber, formatRelativeTime } from '@/lib/i18n'
+import type { Config, Counters, Event, StatsSnapshot } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
-import { TrafficCharts } from './charts'
-import { ALL_SITES, DEFAULT_SITE, formatMs, formatPercent, ruleLabel, siteLabel, siteName, useStats } from './stats'
-import { ResetStatsButton, StatsOffState } from './stats-controls'
+import { NeedsAttention } from './attention'
+import { ALL_SITES, DEFAULT_SITE, bucketDate, formatCompact, formatPercent, siteLabel, siteName, useStats } from './stats'
+import { StatsOffState } from './stats-controls'
 
-/** Overview: 24-hour and 7-day traffic, top lists, per-site counters. */
+const letThrough = (c: Counters) => (c.passed || 0) + (c.allowed || 0)
+const solveRate = (c: Counters) => (c.challenged ? formatPercent(Math.round((c.solved / c.challenged) * 100)) : '—')
+
+/** Overview: what needs attention, what happened to requests, latest events, sites. */
 export function OverviewPage() {
   const { t } = useTranslation()
   const { server } = useDraft()
@@ -33,41 +40,47 @@ export function OverviewPage() {
   const scope = known ? picked : ALL_SITES
   const stats = useStats(scope === ALL_SITES ? '' : scope)
   const st = stats.data
+  const isMobile = useIsMobile()
+  // On a phone the site picker sits beside the title.
+  const picker = (
+    <Select value={scope} onValueChange={setPicked}>
+      <SelectTrigger aria-label={t('overview.show')} className="w-auto text-foreground">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL_SITES}>{t('overview.allSites')}</SelectItem>
+        <SelectItem value={DEFAULT_SITE}>{t('common.defaultSite')}</SelectItem>
+        {sites.map((s) => (
+          <SelectItem key={s.id} value={s.id}>
+            {siteName(s)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('nav.overview')}
-        description={t('overview.desc')}
-        actions={
-          <>
-            {sites.length > 0 ? (
-              <div className="flex items-center gap-2">
-                <Label htmlFor="overview-site" className="shrink-0">
-                  {t('overview.show')}
-                </Label>
-                <Select value={scope} onValueChange={setPicked}>
-                  <SelectTrigger id="overview-site" className="min-w-48">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_SITES}>{t('overview.allSites')}</SelectItem>
-                    <SelectItem value={DEFAULT_SITE}>{t('common.defaultSite')}</SelectItem>
-                    {sites.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {siteName(s)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            ) : null}
-            <ResetStatsButton />
-          </>
+      <TopBar
+        left={
+          sites.length && !isMobile ? (
+            <>
+              <span>{t('overview.show')}</span>
+              {picker}
+            </>
+          ) : null
         }
+        right={st?.enabled ? t('overview.updates') : null}
       />
 
-      <ProtectionStatus config={server.effective} />
+      <PageHeader
+        title={t('nav.overview')}
+        description={isMobile ? undefined : <Summary config={server.effective} />}
+        actions={isMobile && sites.length ? picker : undefined}
+        className="max-md:items-center"
+      />
+
+      <NeedsAttention />
 
       {stats.isError ? (
         <Alert variant="destructive">
@@ -77,252 +90,188 @@ export function OverviewPage() {
         </Alert>
       ) : null}
 
-      {!st && !stats.isError ? <LoadingBody /> : null}
-
+      {!st && !stats.isError ? <Skeleton className="h-72" /> : null}
       {st && !st.enabled ? <StatsOffState description={t('statsOff.hint')} /> : null}
 
       {st && st.enabled ? (
-        <Body st={st} config={config} listen={server.effective.server.listen} scoped={scope !== ALL_SITES} />
+        <>
+          <div className="flex flex-wrap items-stretch gap-6">
+            <Traffic st={st} />
+            <LatestEvents events={st.events ?? []} />
+          </div>
+          {scope === ALL_SITES && sites.length ? <SitesTable st={st} config={config} /> : null}
+        </>
       ) : null}
     </div>
   )
 }
 
-function ProtectionStatus({ config }: { config: Config }) {
+function Summary({ config }: { config: Config }) {
   const { t } = useTranslation()
-  const target = config.server.target || t('common.notSet')
-  const { protection } = config
+  if (!config.protection.enabled) return <>{t('overview.summaryOff')}</>
+  const rules = config.rules.filter((r) => r.enabled).length
+  const sites = config.sites.length + 1
+  return (
+    <>
+      {t('overview.summary', { count: sites, sites: formatNumber(sites), rules: formatNumber(rules) })}{' '}
+      {t(`overview.fallback.${config.protection.default_action}`)}
+    </>
+  )
+}
 
-  if (!protection.enabled) {
-    return (
-      <Alert className="border-amber-500/40">
-        <ShieldOff aria-hidden />
-        <AlertTitle>{t('overview.offTitle')}</AlertTitle>
-        <AlertDescription>
-          {t('overview.offDesc', { target })}{' '}
-          <Link to="/protection" className="font-medium text-primary underline underline-offset-4">
-            {t('overview.turnOn')}
-          </Link>
-        </AlertDescription>
-      </Alert>
-    )
+function Stat({ label, value, swatch, big }: { label: string; value: number; swatch?: string; big?: boolean }) {
+  return (
+    <div className="flex min-w-[130px] flex-1 flex-col gap-1">
+      <span className="flex items-center gap-[7px] text-[13px] text-muted-foreground">
+        {swatch ? <span aria-hidden className={cn('size-2 rounded-[2px]', swatch)} /> : null}
+        {label}
+      </span>
+      <span className={cn('leading-[34px] font-semibold tabular-nums', big ? 'text-[30px]' : 'text-[22px]')}>
+        {formatNumber(value || 0)}
+      </span>
+    </div>
+  )
+}
+
+function Traffic({ st }: { st: StatsSnapshot }) {
+  const { t, i18n } = useTranslation()
+  const last = st.last24h
+  const data = (st.hours ?? []).map((b) => ({
+    label: bucketDate(b.t).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' }),
+    pass: letThrough(b),
+    challenge: b.challenged || 0,
+    block: b.blocked || 0,
+  }))
+  const config = {
+    pass: { label: t('overview.letThrough'), color: '#52525b' },
+    challenge: { label: t('stat.challenged'), color: 'var(--primary)' },
+    block: { label: t('stat.blocked'), color: '#e4e4e7' },
   }
 
-  const activeRules = config.rules.filter((r) => r.enabled).length
-  const rules = t('overview.activeRules', { count: activeRules, n: formatNumber(activeRules) })
-  const siteCount = config.sites.length
-  const lead = siteCount
-    ? t('overview.onDescSites', { count: siteCount, n: formatNumber(siteCount), target, rules })
-    : t('overview.onDesc', { target, rules })
-
   return (
-    <Alert className="border-chart-2/40">
-      <ShieldCheck aria-hidden />
-      <AlertTitle>{t('overview.onTitle')}</AlertTitle>
-      <AlertDescription>{`${lead} ${t(`overview.fallback.${protection.default_action}`)}`}</AlertDescription>
-    </Alert>
-  )
-}
-
-function LoadingBody() {
-  return (
-    <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {Array.from({ length: 5 }, (_, i) => (
-          <Skeleton key={i} className="h-28" />
-        ))}
+    <section className="flex min-w-0 flex-[2_1_34rem] flex-col gap-6 rounded-lg border p-5">
+      <div className="flex justify-between gap-3">
+        <h2 className="text-sm font-semibold">{t('overview.happened')}</h2>
+        <span className="text-[13px] text-muted-foreground">{t('overview.last24')}</span>
       </div>
-      <Skeleton className="h-72" />
-    </div>
+      <div className="flex flex-wrap items-end gap-4">
+        <Stat big label={t('stat.requests')} value={last.requests} />
+        <Stat label={config.pass.label} value={letThrough(last)} swatch="bg-[#52525b]" />
+        <Stat label={config.challenge.label} value={last.challenged} swatch="bg-primary" />
+        <Stat label={config.block.label} value={last.blocked} swatch="bg-[#e4e4e7]" />
+      </div>
+      <ChartContainer config={config} className="h-[260px] w-full">
+        <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap={2}>
+          <CartesianGrid vertical={false} />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={32} />
+          <YAxis width={40} tickLine={false} axisLine={false} allowDecimals={false} tickFormatter={(v: number) => formatCompact(v)} />
+          <ChartTooltip content={<ChartTooltipContent />} />
+          <Bar dataKey="pass" stackId="a" fill="var(--color-pass)" isAnimationActive={false} />
+          <Bar dataKey="challenge" stackId="a" fill="var(--color-challenge)" isAnimationActive={false} />
+          <Bar dataKey="block" stackId="a" fill="var(--color-block)" isAnimationActive={false} />
+        </BarChart>
+      </ChartContainer>
+    </section>
   )
 }
 
-function Body({
-  st,
-  config,
-  listen,
-  scoped,
-}: {
-  st: StatsSnapshot
-  config: Config
-  listen: string
-  scoped: boolean
-}) {
+const EVENT_TONE: Record<string, Tone> = { challenge: 'grey', solve: 'green', fail: 'amber', block: 'red' }
+
+function LatestEvents({ events }: { events: Event[] }) {
   const { t } = useTranslation()
-  const last = st.last24h
-  const rate = last.challenged ? Math.round((last.solved / last.challenged) * 100) : null
-  const ruleName = (id: string) => ruleLabel(id, config)
-
-  const siteRows: SiteCounters[] = [...(st.sites ?? [])].sort((a, b) => (b.last24h.requests || 0) - (a.last24h.requests || 0))
-
+  const shown = events.slice(0, 6)
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Kpi
-          title={t('overview.kpi.requests')}
-          icon={Globe}
-          value={formatNumber(last.requests || 0)}
-          sub={t('overview.kpi.requestsSub')}
-        />
-        <Kpi
-          title={t('overview.kpi.verified')}
-          icon={CircleCheck}
-          value={formatNumber(last.solved || 0)}
-          sub={t('overview.kpi.verifiedSub')}
-        />
-        <Kpi
-          title={t('overview.kpi.blocked')}
-          icon={Ban}
-          value={formatNumber(last.blocked || 0)}
-          sub={t('overview.kpi.blockedSub')}
-        />
-        <Kpi
-          title={t('overview.kpi.rate')}
-          icon={Percent}
-          value={rate == null ? '—' : formatPercent(rate)}
-          sub={
-            last.challenged
-              ? t('overview.kpi.rateSub', { solved: formatNumber(last.solved || 0), total: formatNumber(last.challenged) })
-              : t('overview.kpi.rateNone')
-          }
-        />
-        <Kpi title={t('overview.kpi.time')} icon={Timer} value={formatMs(st.avg_solve_ms)} sub={t('overview.kpi.timeSub')} />
+    <section className="min-w-0 flex-[1_1_20rem] rounded-lg border p-5 max-md:hidden">
+      <div className="flex justify-between gap-3">
+        <h2 className="text-sm font-semibold">{t('overview.latest')}</h2>
+        <Link to="/activity" className="text-[13px] text-[#f0a0a0] underline underline-offset-2">
+          {t('overview.openActivity')}
+        </Link>
       </div>
-
-      <TrafficCharts
-        hours={st.hours ?? []}
-        days={st.days ?? []}
-        noTraffic={!last.requests}
-        listen={listen}
-      />
-
-      {!scoped && siteRows.length > 0 && config.sites.length > 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('nav.sites')}</CardTitle>
-            <CardDescription>{t('overview.sitesDesc')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('overview.col.site')}</TableHead>
-                  <TableHead className="text-right">{t('stat.requests')}</TableHead>
-                  <TableHead className="text-right">{t('stat.challenged')}</TableHead>
-                  <TableHead className="text-right">{t('stat.solved')}</TableHead>
-                  <TableHead className="text-right">{t('stat.blocked')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {siteRows.map((row) => (
-                  <TableRow key={row.site}>
-                    <TableCell>{siteLabel(row.site, config)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatNumber(row.last24h.requests || 0)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatNumber(row.last24h.challenged || 0)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatNumber(row.last24h.solved || 0)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatNumber(row.last24h.blocked || 0)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      <div className="grid gap-4 xl:grid-cols-3">
-        <TopTable
-          title={t('overview.topRules')}
-          description={t('overview.topRulesDesc')}
-          rows={(st.top_rules ?? []).map((r) => ({ ...r, name: ruleName(r.name) }))}
-          emptyText={t('overview.topRulesEmpty')}
-          nameLabel={t('overview.col.rule')}
-        />
-        <TopTable
-          title={t('overview.topAgents')}
-          description={t('overview.topAgentsDesc')}
-          rows={st.top_user_agents ?? []}
-          emptyText={t('overview.topAgentsEmpty')}
-          nameLabel={t('overview.col.agent')}
-        />
-        <TopTable
-          title={t('overview.topPaths')}
-          description={t('overview.topPathsDesc')}
-          rows={st.top_paths ?? []}
-          emptyText={t('overview.topPathsEmpty')}
-          nameLabel={t('overview.col.path')}
-        />
-      </div>
-    </div>
+      {shown.length ? (
+        <ul className="mt-2.5 divide-y">
+          {shown.map((e, i) => (
+            <li key={i} className="flex items-center gap-3 py-2.5">
+              <span className="w-[76px] shrink-0">
+                <Pill tone={EVENT_TONE[e.kind] ?? 'grey'}>{t(`overview.kind.${e.kind}`, { defaultValue: e.kind })}</Pill>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-mono text-[13px]">{e.host + e.path}</span>
+                <span className="block text-xs text-muted-foreground">{e.ip}</span>
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">{formatRelativeTime(e.time)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="py-8 text-center text-sm text-muted-foreground">{t('overview.noEvents')}</p>
+      )}
+    </section>
   )
 }
 
-function Kpi({ title, icon: Icon, value, sub }: { title: string; icon: LucideIcon; value: string; sub: string }) {
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
-        <Icon className="size-4 text-muted-foreground" aria-hidden />
-      </CardHeader>
-      <CardContent className="space-y-1">
-        <div className="text-2xl font-semibold tabular-nums">{value}</div>
-        <p className="text-xs text-muted-foreground">{sub}</p>
-      </CardContent>
-    </Card>
-  )
-}
-
-function TopTable({
-  title,
-  description,
-  rows,
-  emptyText,
-  nameLabel,
-}: {
-  title: string
-  description: string
-  rows: Named[]
-  emptyText: string
-  nameLabel: string
-}) {
+function SitesTable({ st, config }: { st: StatsSnapshot; config: Config }) {
   const { t } = useTranslation()
-  const shown = rows.slice(0, 8)
-  const max = Math.max(1, ...shown.map((r) => r.count))
+  const rows = [...(st.sites ?? [])].sort((a, b) => (b.last24h.requests || 0) - (a.last24h.requests || 0))
+  const columns: [string, (c: Counters) => string, boolean][] = [
+    [t('stat.requests'), (c) => formatNumber(c.requests || 0), false],
+    [t('stat.challenged'), (c) => formatNumber(c.challenged || 0), true],
+    [t('stat.solved'), (c) => formatNumber(c.solved || 0), true],
+    [t('stat.blocked'), (c) => formatNumber(c.blocked || 0), true],
+    [t('overview.kpi.rate'), solveRate, true],
+  ]
+  const cell = (hide: boolean) => cn('px-5 text-right tabular-nums', hide && 'hidden sm:table-cell')
+  const small = (c: Counters) => (
+    <span className="block text-xs font-normal text-muted-foreground sm:hidden">
+      {t('overview.siteLine', { checked: formatNumber(c.challenged || 0), blocked: formatNumber(c.blocked || 0) })}
+    </span>
+  )
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className="px-0">
-        {shown.length === 0 ? (
-          <p className="px-6 py-8 text-center text-sm text-muted-foreground">{emptyText}</p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{nameLabel}</TableHead>
-                <TableHead className="text-right">{t('overview.count')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {shown.map((r, i) => (
-                <TableRow key={`${r.name}-${i}`}>
-                  <TableCell className="relative max-w-0 truncate" title={r.name}>
-                    <div
-                      aria-hidden
-                      className="absolute inset-y-1 left-0 rounded-sm bg-primary/15"
-                      style={{ width: `${(r.count / max) * 100}%` }}
-                    />
-                    <span className="relative">{r.name || t('overview.emptyName')}</span>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{formatNumber(r.count)}</TableCell>
-                </TableRow>
+    <section className="rounded-lg border">
+      <div className="flex justify-between gap-3 px-5 pt-4 pb-1.5">
+        <h2 className="text-sm font-semibold">{t('overview.sitesTitle')}</h2>
+        <Link to="/sites" className="text-[13px] text-[#f0a0a0] underline underline-offset-2">
+          {t('overview.manageSites')}
+        </Link>
+      </div>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="px-5 text-xs font-normal text-muted-foreground">{t('overview.col.site')}</TableHead>
+            {columns.map(([label, , hide]) => (
+              <TableHead key={label} className={cn(cell(hide), 'text-xs font-normal text-muted-foreground')}>
+                {label}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.site}>
+              <TableCell className="px-5 py-3 font-medium">
+                {siteLabel(row.site, config)}
+                {small(row.last24h)}
+              </TableCell>
+              {columns.map(([label, value, hide]) => (
+                <TableCell key={label} className={cell(hide)}>
+                  {value(row.last24h)}
+                </TableCell>
               ))}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
-    </Card>
+            </TableRow>
+          ))}
+        </TableBody>
+        <TableFooter className="bg-transparent">
+          <TableRow>
+            <TableCell className="px-5 py-3">{t('overview.allSites')}</TableCell>
+            {columns.map(([label, value, hide]) => (
+              <TableCell key={label} className={cell(hide)}>
+                {value(st.last24h)}
+              </TableCell>
+            ))}
+          </TableRow>
+        </TableFooter>
+      </Table>
+    </section>
   )
 }

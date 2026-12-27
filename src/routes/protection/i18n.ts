@@ -6,7 +6,7 @@ import i18n from '@/lib/i18n'
 const en = {
   checks: {
     title: 'Before the rules',
-    desc: 'These run on every request before any rule, in this order: the honeypot, unprotected pages, bypass headers, verified bots, rate limit, webhooks, then modules. The first one that decides wins.',
+    desc: 'These run on every request before any rule, in this order: the honeypot, unprotected pages, bypass headers, rate limit, webhooks, then modules. The first one that decides wins.',
     open: {
       title: 'Never checked',
       desc: 'Requests that skip everything on this screen and every rule.',
@@ -24,13 +24,6 @@ const en = {
       hours: 'Ban length',
       hoursHelp: '0 bans for as long as a pass lasts ({current}). Bans are lifted when Tamamo restarts.',
       ipNote: 'Make sure Tamamo sees each visitor’s real IP address (Server → Visitor IP addresses). Otherwise one trap visit bans everyone who comes through the same proxy. Addresses in the trusted proxies are never banned.',
-    },
-    bots: {
-      title: 'Verified bots',
-      desc: 'Anyone can call themselves Googlebot. This confirms by reverse DNS that such a visitor really comes from the search engine. Known: {bots}.',
-      enabled: 'Verify search engine crawlers',
-      action: 'A fake crawler gets',
-      actionHelp: 'Real crawlers go on to the rules as usual. The first request from a new address waits for a DNS answer.',
     },
     onError: {
       label: 'If it fails',
@@ -98,7 +91,7 @@ const en = {
 const ru = {
   checks: {
     title: 'До правил',
-    desc: 'Выполняются для каждого запроса до любых правил, в таком порядке: ловушка, незащищённые страницы, заголовки обхода, проверенные боты, лимит запросов, вебхуки, затем модули. Решает первая проверка, которая вынесла решение.',
+    desc: 'Выполняются для каждого запроса до любых правил, в таком порядке: ловушка, незащищённые страницы, заголовки обхода, лимит запросов, вебхуки, затем модули. Решает первая проверка, которая вынесла решение.',
     open: {
       title: 'Без проверки',
       desc: 'Запросы, которые пропускают всё на этом экране и все правила.',
@@ -116,13 +109,6 @@ const ru = {
       hours: 'Длительность бана',
       hoursHelp: '0 — бан на столько же, сколько действует пропуск ({current}). Баны снимаются при перезапуске Tamamo.',
       ipNote: 'Убедитесь, что Tamamo видит настоящий IP-адрес каждого посетителя (Сервер → IP-адреса посетителей). Иначе одно открытие ловушки забанит всех, кто приходит через тот же прокси. Адреса из доверенных прокси никогда не банятся.',
-    },
-    bots: {
-      title: 'Проверенные боты',
-      desc: 'Назваться Googlebot может кто угодно. Эта проверка по обратному DNS подтверждает, что посетитель действительно пришёл от поисковой системы. Известные: {bots}.',
-      enabled: 'Проверять поисковых роботов',
-      action: 'Поддельный робот получает',
-      actionHelp: 'Настоящие роботы дальше проходят правила как обычно. Первый запрос с нового адреса ждёт ответа DNS.',
     },
     onError: {
       label: 'При сбое',
@@ -190,7 +176,7 @@ const ru = {
 const uk = {
   checks: {
     title: 'До правил',
-    desc: 'Виконуються для кожного запиту до будь-яких правил, у такому порядку: пастка, незахищені сторінки, заголовки обходу, перевірені боти, ліміт запитів, вебхуки, потім модулі. Вирішує перша перевірка, яка ухвалила рішення.',
+    desc: 'Виконуються для кожного запиту до будь-яких правил, у такому порядку: пастка, незахищені сторінки, заголовки обходу, ліміт запитів, вебхуки, потім модулі. Вирішує перша перевірка, яка ухвалила рішення.',
     open: {
       title: 'Без перевірки',
       desc: 'Запити, які пропускають усе на цьому екрані та всі правила.',
@@ -208,13 +194,6 @@ const uk = {
       hours: 'Тривалість бану',
       hoursHelp: '0 — бан на стільки ж, скільки діє перепустка ({current}). Бани знімаються під час перезапуску Tamamo.',
       ipNote: 'Переконайтеся, що Tamamo бачить справжню IP-адресу кожного відвідувача (Сервер → IP-адреси відвідувачів). Інакше одне відкриття пастки забанить усіх, хто приходить через той самий проксі. Адреси з довірених проксі ніколи не банються.',
-    },
-    bots: {
-      title: 'Перевірені боти',
-      desc: 'Назватися Googlebot може будь-хто. Ця перевірка за зворотним DNS підтверджує, що відвідувач справді прийшов від пошукової системи. Відомі: {bots}.',
-      enabled: 'Перевіряти пошукових роботів',
-      action: 'Підроблений робот отримує',
-      actionHelp: 'Справжні роботи далі проходять правила як завжди. Перший запит з нової адреси чекає на відповідь DNS.',
     },
     onError: {
       label: 'У разі збою',

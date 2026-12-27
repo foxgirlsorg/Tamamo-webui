@@ -9,6 +9,7 @@ import { Monitor, Smartphone } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Segmented } from '@/components/segmented'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { api } from '@/lib/api'
 import type { Page, PageState } from '@/lib/types'
@@ -123,13 +124,12 @@ export function PreviewPane({ page, state, onStateChange, lang, onLangChange, si
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <ToggleGroup type="single" variant="outline" size="sm" value={state} aria-label={t('page.previewState')} onValueChange={(v) => { if (v) onStateChange(v as PageState) }}>
-          {PAGE_STATES.map((s) => (
-            <ToggleGroupItem key={s} value={s} aria-label={t(`page.state.${s}`)}>
-              {t(`page.state.${s}`)}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <Segmented
+          label={t('page.previewState')}
+          value={state}
+          onChange={onStateChange}
+          options={PAGE_STATES.map((value) => ({ value, label: t(`page.state.${value}`) }))}
+        />
         <div className="flex flex-wrap items-center gap-2">
           {codes.length > 0 ? (
             <Select value={lang || MAIN} onValueChange={(v) => onLangChange(v === MAIN ? '' : v)}>
@@ -149,11 +149,9 @@ export function PreviewPane({ page, state, onStateChange, lang, onLangChange, si
           <ToggleGroup type="single" variant="outline" size="sm" value={device} aria-label={t('page.previewWidth')} onValueChange={(v) => { if (v) setDevice(v as Device) }}>
             <ToggleGroupItem value="desktop" aria-label={t('page.desktop')}>
               <Monitor aria-hidden />
-              {t('page.desktop')}
             </ToggleGroupItem>
             <ToggleGroupItem value="mobile" aria-label={t('page.mobile')}>
               <Smartphone aria-hidden />
-              {t('page.mobile')}
             </ToggleGroupItem>
           </ToggleGroup>
         </div>
@@ -201,7 +199,7 @@ export function PreviewPane({ page, state, onStateChange, lang, onLangChange, si
         </div>
       </div>
 
-      <p className="text-xs text-muted-foreground">{t('page.previewHelp')}</p>
+      <p className="text-xs text-muted-foreground">{t('page.previewCaption')}</p>
     </div>
   )
 }

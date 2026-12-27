@@ -15,13 +15,52 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { TopBar } from '@/components/top-bar'
 import { GLOBAL_SCOPE, OWN_FLAG, type ScopedSection, siteDisplayName } from '@/lib/config'
 import { useDraft, useScope } from '@/lib/draft-context'
 
+/** The top bar's choice between the global settings and one site, and who it affects. */
+export function ScopeSelect({ section, note: given }: { section: ScopedSection; note?: string }) {
+  const { t } = useTranslation()
+  const { draft } = useDraft()
+  const { scope, setScope, site } = useScope()
+  if (draft.sites.length === 0) return null
+
+  const siteName = (s: (typeof draft.sites)[number]) => siteDisplayName(s, t('sites.unnamed'))
+  const own = draft.sites.filter((s) => s[OWN_FLAG[section]])
+  const note = site
+    ? ''
+    : t('scope.usedBy', { n: draft.sites.length + 1 - own.length, total: draft.sites.length + 1 }) +
+      (own.length ? ` ${t(`scope.hasOwn.${section}`, { names: own.map(siteName).join(', '), count: own.length })}` : '')
+
+  return (
+    <TopBar
+      right={given ?? note}
+      left={
+        <>
+          <span>{t('scope.editing')}</span>
+          <Select value={scope} onValueChange={setScope}>
+            <SelectTrigger aria-label={t('scope.editing')} className="w-auto max-w-64 text-foreground">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={GLOBAL_SCOPE}>{t('scope.global')}</SelectItem>
+              {draft.sites.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {siteName(s)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </>
+      }
+    />
+  )
+}
+
 /**
- * Chooses whether Protection, Rules or the checking page edits the global
+ * Says whether Protection, Rules or the checking page edits the global
  * settings or one site. A site can own its own copy of the section; otherwise
  * it follows the global one. Render it at the top of the screen, above the
  * section's fields, and bind the fields to `sectionPath(section)`.
@@ -29,42 +68,20 @@ import { useDraft, useScope } from '@/lib/draft-context'
 export function SiteScopePicker({ section }: { section: ScopedSection }) {
   const { t } = useTranslation()
   const { draft } = useDraft()
-  const { scope, setScope, site, isOwn, customize, resetToGlobal } = useScope()
+  const { setScope, site, isOwn, customize, resetToGlobal } = useScope()
   const [confirmBack, setConfirmBack] = useState(false)
-  const selectId = `scope-${section}`
 
   if (draft.sites.length === 0) return null
 
   const own = isOwn(section)
   const name = siteDisplayName(site, t('sites.unnamed'))
-  const info = !site
-    ? t('scope.globalInfo')
-    : own
-      ? t('scope.ownInfo', { hosts: site.hosts.join(', ') || t('scope.thisSite') })
-      : ''
+  const info = site && own ? t('scope.ownInfo', { hosts: site.hosts.join(', ') || t('scope.thisSite') }) : ''
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <Label htmlFor={selectId} className="text-sm">
-          {t('scope.editing')}
-        </Label>
-        <Select value={scope} onValueChange={setScope}>
-          <SelectTrigger id={selectId} className="w-auto min-w-64">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={GLOBAL_SCOPE}>{t('scope.global')}</SelectItem>
-            {draft.sites.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s[OWN_FLAG[section]]
-                  ? t(`scope.optionOwn.${section}`, { name: siteDisplayName(s, t('sites.unnamed')) })
-                  : t('scope.optionGlobal', { name: siteDisplayName(s, t('sites.unnamed')) })}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <span className="grow text-sm text-muted-foreground">{info}</span>
+    <div className="space-y-4 empty:hidden">
+      <ScopeSelect section={section} />
+      <div className="flex flex-wrap items-center gap-3 empty:hidden">
+        {info ? <span className="grow text-sm text-muted-foreground">{info}</span> : null}
         {site && own ? (
           <Button variant="outline" size="sm" onClick={() => setConfirmBack(true)}>
             <RotateCcw aria-hidden />

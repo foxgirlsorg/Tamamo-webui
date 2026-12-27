@@ -5,6 +5,9 @@ import { useTranslation } from 'react-i18next'
 import { AlertCircle, Search } from 'lucide-react'
 
 import { PageHeader } from '@/components/page-header'
+import { TrafficCharts } from '@/routes/overview/charts'
+import { TopLists } from '@/routes/overview/top-lists'
+import '@/routes/overview/i18n'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -60,6 +63,13 @@ export function ActivityPage() {
       {!st && !stats.isError ? <Skeleton className="h-72" /> : null}
 
       {st && !st.enabled ? <StatsOffState description={t('statsOff.activityHint')} /> : null}
+
+      {st && st.enabled ? (
+        <>
+          <TrafficCharts hours={st.hours ?? []} days={st.days ?? []} noTraffic={!st.last24h.requests} listen={server.effective.server.listen} />
+          <TopLists st={st} config={config} />
+        </>
+      ) : null}
 
       {st && st.enabled ? (
         <EventsCard st={st} config={config} kind={kind} setKind={setKind} site={site} setSite={setSite} query={query} setQuery={setQuery} />

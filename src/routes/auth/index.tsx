@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { KeyRound } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -14,7 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { api, ApiError } from '@/lib/api'
-import { AUTH_STATE_KEY, takeSignInNotice } from '@/lib/auth'
+import { AUTH_STATE_KEY, takeSignInNotice, useAppState } from '@/lib/auth'
 import { sentence } from '@/lib/utils'
 
 const MIN_PASSWORD = 8
@@ -156,7 +157,12 @@ export function LoginPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [notice] = useState(() => takeSignInNotice())
-  const [serverError, setServerError] = useState<string | null>(null)
+  const sso = useAppState().data?.sso
+  // The callback reports why single sign-on failed in ?sso_error=.
+  const [serverError, setServerError] = useState<string | null>(() => {
+    const code = new URLSearchParams(window.location.search).get('sso_error')
+    return code === 'expired' || code === 'failed' || code === 'denied' ? t(`auth.sso.${code}`) : null
+  })
   const form = useForm({
     resolver: zodResolver(loginSchema(t)),
     defaultValues: { username: '', password: '' },
@@ -220,6 +226,15 @@ export function LoginPage() {
           <Button type="submit" className="w-full" size="lg" disabled={form.formState.isSubmitting}>
             {t('auth.signIn')}
           </Button>
+          {sso?.enabled ? (
+            <Button asChild variant="outline" className="w-full" size="lg">
+              {/* A full navigation: the provider's page takes over the tab. */}
+              <a href="/api/sso/start">
+                <KeyRound aria-hidden />
+                {sso.label || t('auth.sso.button')}
+              </a>
+            </Button>
+          ) : null}
         </form>
       </Form>
     </AuthCard>

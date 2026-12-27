@@ -1,261 +1,185 @@
-import { useState, type FormEvent } from 'react'
-import { useMutation } from '@tanstack/react-query'
-import { AlertTriangle, ChevronRight, FlaskConical, Globe, Plus, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { ChevronRight, Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Field } from '@/components/fields'
 import { api } from '@/lib/api'
-import { useDraft } from '@/lib/draft-context'
-import { formatNumber } from '@/lib/i18n'
-import type { TestResult } from '@/lib/types'
+import { getAtPath } from '@/lib/config'
+import { useDraft, useScope } from '@/lib/draft-context'
+import type { Rule, TestResult } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
-import { ACTIONS, METHODS } from './helpers'
-import { ActionBadge, rich } from './rich'
+import { METHODS } from './helpers'
 
-/** Example user agents for the tester (brand names, not translated). */
-const UA_SAMPLES: [string, string][] = [
-  ['Chrome', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'],
-  ['curl', 'curl/8.10.1'],
-  ['GPTBot', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)'],
-  ['Googlebot', 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'],
-]
-
-interface TesterForm {
-  method: string
-  host: string
-  path: string
-  user_agent: string
-  ip: string
-}
+const CLAUDEBOT = 'Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)'
+const FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0'
+/** A documentation address: on nobody's list. */
+const OUTSIDE = '203.0.113.7'
 
 interface HeaderRow {
   name: string
   value: string
 }
 
-/**
- * Describe a request and see which saved rule catches it (POST /api/test).
- * Uses the saved rules, so it warns when the draft has unsaved changes.
- */
+/** Describes a request and shows what happens to it, with the rules as they are on screen. */
 export function RuleTester() {
   const { t } = useTranslation()
-  const { dirty } = useDraft()
-  const [form, setForm] = useState<TesterForm>({ method: 'GET', host: '', path: '/', user_agent: '', ip: '' })
+  const { draft } = useDraft()
+  const { site, sectionPath } = useScope()
+  const [form, setForm] = useState({ method: 'GET', host: '', path: '/blog/', user_agent: CLAUDEBOT, ip: OUTSIDE })
   const [headers, setHeaders] = useState<HeaderRow[]>([])
 
-  const mutation = useMutation({
-    mutationFn: (body: TesterForm & { headers: Record<string, string> }) => api.testRule(body),
+  const lists = useQuery({ queryKey: ['crawlers'], queryFn: api.getCrawlers }).data?.lists ?? []
+  const real = lists.find((l) => l.agents.includes('claudebot'))?.ranges.find((r) => !r.includes(':'))?.split('/')[0]
+
+  const body = {
+    ...form,
+    // With a site picked and no host typed, test that site.
+    host: form.host || site?.hosts[0] || '',
+    headers: Object.fromEntries(headers.filter((h) => h.name.trim()).map((h) => [h.name.trim(), h.value])),
+    rules: getAtPath<Rule[]>(draft, sectionPath('rules')) ?? [],
+    crawlers: draft.crawlers,
+  }
+  // Ask again a moment after the last change.
+  const key = JSON.stringify(body)
+  const [settled, setSettled] = useState(key)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(key), 400)
+    return () => clearTimeout(timer)
+  }, [key])
+  const query = useQuery({
+    queryKey: ['rule-test', settled],
+    queryFn: () => api.testRule(JSON.parse(settled) as typeof body),
+    placeholderData: keepPreviousData,
+    retry: false,
   })
 
-  const set = <K extends keyof TesterForm>(key: K, value: TesterForm[K]) => setForm((f) => ({ ...f, [key]: value }))
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const hdrs: Record<string, string> = {}
-    for (const h of headers) if (h.name.trim()) hdrs[h.name.trim()] = h.value
-    mutation.mutate({ ...form, headers: hdrs })
-  }
-
-  const result: TestResult | undefined = mutation.data
+  const set = (change: Partial<typeof form>) => setForm((f) => ({ ...f, ...change }))
+  const sample = (name: string, user_agent: string, ip: string) => (
+    <Button type="button" variant="outline" size="sm" onClick={() => set({ user_agent, ip })}>
+      {name}
+    </Button>
+  )
+  const field = (id: 'user_agent' | 'ip' | 'path' | 'host', label: string, placeholder?: string) => (
+    <div className="grid gap-2">
+      <Label htmlFor={`tester-${id}`}>{label}</Label>
+      <Input
+        id={`tester-${id}`}
+        className="font-mono"
+        value={form[id]}
+        placeholder={placeholder}
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(e) => set({ [id]: e.currentTarget.value })}
+      />
+    </div>
+  )
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('tester.title')}</CardTitle>
-        <CardDescription>{t('tester.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <form onSubmit={submit} className="space-y-4">
-          {dirty ? (
-            <Alert>
-              <AlertTriangle aria-hidden />
-              <AlertTitle>{t('tester.savedOnly')}</AlertTitle>
-              <AlertDescription>{t('tester.savedOnlyDesc')}</AlertDescription>
-            </Alert>
-          ) : null}
+    <section className="space-y-4 rounded-lg border p-5" aria-labelledby="tester-title">
+      <div>
+        <h2 id="tester-title" className="text-sm font-semibold">
+          {t('tester.title')}
+        </h2>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">{t('tester.desc')}</p>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {sample(t('tester.fake'), CLAUDEBOT, OUTSIDE)}
+        {real ? sample(t('tester.real'), CLAUDEBOT, real) : null}
+        {sample('Firefox', FIREFOX, OUTSIDE)}
+      </div>
+      {field('user_agent', t('tester.agent'))}
+      {field('ip', t('tester.ip'), OUTSIDE)}
+      {field('path', t('tester.path'), '/')}
 
-          <div className="grid gap-4 sm:grid-cols-[8rem_1fr]">
-            <Field id="tester-method" label={t('tester.method')}>
-              <Select value={form.method} onValueChange={(v) => set('method', v)}>
-                <SelectTrigger id="tester-method" className="w-full font-mono">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {METHODS.map((m) => (
-                    <SelectItem key={m} value={m} className="font-mono">
-                      {m}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field id="tester-path" label={t('tester.path')} help={rich(t('tester.pathNote'))}>
-              <Input
-                id="tester-path"
-                className="font-mono"
-                value={form.path}
-                placeholder="/"
-                aria-describedby="tester-path-help"
-                spellCheck={false}
-                autoComplete="off"
-                onChange={(e) => set('path', e.currentTarget.value)}
-              />
-            </Field>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="tester-host" label={t('tester.host')}>
-              <Input
-                id="tester-host"
-                className="font-mono"
-                value={form.host}
-                placeholder="example.com"
-                spellCheck={false}
-                autoComplete="off"
-                onChange={(e) => set('host', e.currentTarget.value)}
-              />
-            </Field>
-            <Field id="tester-ip" label={t('tester.ip')}>
-              <Input
-                id="tester-ip"
-                className="font-mono"
-                value={form.ip}
-                placeholder="203.0.113.7"
-                spellCheck={false}
-                autoComplete="off"
-                onChange={(e) => set('ip', e.currentTarget.value)}
-              />
-            </Field>
-          </div>
-
+      <Collapsible>
+        <CollapsibleTrigger asChild>
+          <Button type="button" variant="ghost" size="sm" className="group -ml-2">
+            <ChevronRight aria-hidden className="transition-transform group-data-[state=open]:rotate-90" />
+            {t('tester.more')}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-3 pt-3">
           <div className="grid gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label htmlFor="tester-agent">{t('tester.agent')}</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {UA_SAMPLES.map(([name, value]) => (
-                  <Button key={name} type="button" variant="secondary" size="sm" onClick={() => set('user_agent', value)}>
-                    {name}
-                  </Button>
+            <Label htmlFor="tester-method">{t('tester.method')}</Label>
+            <Select value={form.method} onValueChange={(method) => set({ method })}>
+              <SelectTrigger id="tester-method" className="w-full font-mono">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {METHODS.map((m) => (
+                  <SelectItem key={m} value={m} className="font-mono">
+                    {m}
+                  </SelectItem>
                 ))}
-              </div>
-            </div>
-            <Input
-              id="tester-agent"
-              className="font-mono"
-              value={form.user_agent}
-              placeholder="Mozilla/5.0 …"
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(e) => set('user_agent', e.currentTarget.value)}
-            />
+              </SelectContent>
+            </Select>
           </div>
-
-          <div className="grid gap-2">
-            <Label>{t('tester.headers')}</Label>
-            <p className="text-xs text-muted-foreground">{t('tester.headersHelp')}</p>
-            {headers.map((h, i) => (
-              <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2">
+          {field('host', t('tester.host'), 'example.com')}
+          {headers.map((h, i) => (
+            <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2">
+              {(['name', 'value'] as const).map((k) => (
                 <Input
+                  key={k}
                   className="font-mono"
-                  value={h.name}
-                  placeholder={t('rules.headerName')}
-                  aria-label={t('rules.headerName')}
+                  value={h[k]}
+                  placeholder={t(k === 'name' ? 'rules.headerName' : 'tester.headerValue')}
+                  aria-label={t(k === 'name' ? 'rules.headerName' : 'tester.headerValue')}
                   onChange={(e) => {
                     const v = e.currentTarget.value
-                    setHeaders((rows) => rows.map((r, j) => (j === i ? { ...r, name: v } : r)))
+                    setHeaders((rows) => rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
                   }}
                 />
-                <Input
-                  className="font-mono"
-                  value={h.value}
-                  placeholder={t('tester.headerValue')}
-                  aria-label={t('tester.headerValue')}
-                  onChange={(e) => {
-                    const v = e.currentTarget.value
-                    setHeaders((rows) => rows.map((r, j) => (j === i ? { ...r, value: v } : r)))
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('tester.removeHeader')}
-                  title={t('tester.removeHeader')}
-                  onClick={() => setHeaders((rows) => rows.filter((_, j) => j !== i))}
-                >
-                  <X aria-hidden />
-                </Button>
-              </div>
-            ))}
-            <div>
-              <Button type="button" variant="outline" size="sm" onClick={() => setHeaders((rows) => [...rows, { name: '', value: '' }])}>
-                <Plus aria-hidden />
-                {t('rules.addHeader')}
+              ))}
+              <Button type="button" variant="ghost" size="icon" aria-label={t('tester.removeHeader')} onClick={() => setHeaders((rows) => rows.filter((_, j) => j !== i))}>
+                <X aria-hidden />
               </Button>
             </div>
-          </div>
+          ))}
+          <Button type="button" variant="outline" size="sm" onClick={() => setHeaders((rows) => [...rows, { name: '', value: '' }])}>
+            <Plus aria-hidden />
+            {t('rules.addHeader')}
+          </Button>
+        </CollapsibleContent>
+      </Collapsible>
 
-          <div>
-            <Button type="submit" disabled={mutation.isPending}>
-              <FlaskConical aria-hidden />
-              {t('tester.run')}
-            </Button>
-          </div>
-        </form>
-
-        <div aria-live="polite" className="space-y-3">
-          {mutation.isError ? (
-            <Alert variant="destructive">
-              <AlertTriangle aria-hidden />
-              <AlertTitle>{t('tester.error')}</AlertTitle>
-              <AlertDescription>
-                {mutation.error instanceof Error ? mutation.error.message : null}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          {result && !mutation.isError ? <TestResultView result={result} /> : null}
-        </div>
-      </CardContent>
-    </Card>
+      <div aria-live="polite">
+        {query.isError ? (
+          <p className="text-sm text-destructive">{query.error.message}</p>
+        ) : query.data ? (
+          <Result result={query.data} rules={body.rules} />
+        ) : null}
+      </div>
+    </section>
   )
 }
 
-function TestResultView({ result: r }: { result: TestResult }) {
+function Result({ result: r, rules }: { result: TestResult; rules: Rule[] }) {
   const { t } = useTranslation()
-  const known = (ACTIONS as readonly string[]).includes(r.action)
-  const verdict = known
-    ? t(`tester.verdict.${r.action}`, { n: formatNumber(r.difficulty || 0) })
-    : t('tester.verdictOther', { action: r.action })
+  const at = r.rule ? rules.findIndex((x) => x.id === r.rule?.id) : -1
+  const tone = {
+    allow: 'bg-[#14291c] text-[#86efac]',
+    challenge: 'bg-[#27272a] text-foreground',
+    block: 'bg-[#331616] text-[#fca5a5]',
+  }[r.action]
+  const note = r.verification
+    ? t(`tester.verification.${r.verification.verdict}`, { name: r.verification.crawler })
+    : r.action === 'allow' && r.rule && rules[at]?.match.user_agents.length
+      ? t('tester.nameOnly')
+      : r.action === 'challenge' && rules[at]?.action === 'allow'
+        ? t('tester.unlisted')
+        : ''
 
   return (
-    <div className="space-y-2 rounded-lg border bg-muted/30 p-4">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {r.site ? (
-          <Badge variant="outline" className="gap-1">
-            <Globe aria-hidden className="size-3" />
-            {r.site.name}
-          </Badge>
-        ) : null}
-        {r.rule ? (
-          <>
-            <span className="text-muted-foreground">{t('tester.matched')}</span>
-            <span className="font-medium">{t('common.quoted', { text: r.rule.name || r.rule.id })}</span>
-          </>
-        ) : (
-          <span className="text-muted-foreground">{t('tester.noMatch')}</span>
-        )}
-        <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
-        <ActionBadge action={r.action} label={t(`action.${r.action}`, { defaultValue: r.action })} />
-      </div>
-      <p className="text-sm">
-        {verdict} <span className="text-muted-foreground">{r.reason}</span>
+    <div className={cn('rounded-lg p-4', tone)}>
+      <p className="text-lg font-semibold">{t(`tester.outcome.${r.action}`)}</p>
+      <p className="mt-1 text-[13px] text-foreground">
+        {r.rule ? t('tester.byRule', { n: at + 1, name: r.rule.name }) : t('tester.noMatch')} {note}
       </p>
     </div>
   )

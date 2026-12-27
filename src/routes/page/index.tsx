@@ -1,12 +1,12 @@
 // Checking-page designer (Configure → Checking page). Settings on the left in
-// tabs; a live preview of POST /api/preview on the right. Global settings or one
+// collapsible groups; a live preview of POST /api/preview on the right. Global settings or one
 // site's own copy, chosen with the scope picker.
 
 import './i18n'
 
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Info, RotateCcw } from 'lucide-react'
+import { RotateCcw } from 'lucide-react'
 
 import {
   AlertDialog,
@@ -18,11 +18,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/page-header'
 import { SiteScopePicker } from '@/components/site-scope-picker'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { useScope } from '@/lib/draft-context'
 
 import { AdvancedTab } from './tab-advanced'
@@ -60,20 +59,44 @@ function DesignerView() {
   const { t } = useTranslation()
   const { site, isOwn } = useScope()
   const { page, previewState, setPreviewState, editLang, setEditLang, previewSite, previewRevision, resetPage } = useDesigner()
-  const [tab, setTab] = useState<TabId>('texts')
+  const [tab, setTab] = useState<TabId | ''>('texts')
   const [confirmReset, setConfirmReset] = useState(false)
 
   // A site that follows the global checking page shows only the scope notice (from the picker).
   const editable = !site || isOwn('page')
 
+  /** What a closed group is set to, so it needn't be opened to check. */
+  const summary = (id: TabId): string => {
+    switch (id) {
+      case 'texts':
+        return page.title
+      case 'look':
+        return t(`page.summary.theme.${page.theme_mode}`)
+      case 'layout':
+        return page.layout === 'card'
+          ? `${t(`page.summary.layout.${page.layout}`)}, ${t('unit.px', { n: page.card_width })}`
+          : t(`page.summary.layout.${page.layout}`)
+      case 'mascot':
+        return t(page.mascot_show ? 'page.summary.shown' : 'page.summary.hidden')
+      case 'progress':
+        return t(`page.summary.progress.${page.progress}`)
+      case 'languages': {
+        const n = Object.keys(page.translations ?? {}).length
+        return t('page.summary.translations', { count: n, n })
+      }
+      default:
+        return t(page.custom_css.trim() ? 'page.summary.customCss' : 'page.summary.noCss')
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={t('nav.page')}
-        description={editable ? t('page.desc') : t('page.descShort')}
+        description={t('page.descShort')}
         actions={
           editable ? (
-            <Button variant="outline" onClick={() => setConfirmReset(true)}>
+            <Button variant="ghost" onClick={() => setConfirmReset(true)}>
               <RotateCcw aria-hidden />
               {t('page.reset')}
             </Button>
@@ -85,55 +108,40 @@ function DesignerView() {
 
       {editable ? (
         <>
-          <Alert>
-            <Info aria-hidden />
-            <AlertTitle>{t('page.creditTitle')}</AlertTitle>
-            <AlertDescription>{t('page.creditDesc')}</AlertDescription>
-          </Alert>
-
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-            <Tabs
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <Accordion
+              type="single"
+              collapsible
               value={tab}
               onValueChange={(v) => {
-                const next = v as TabId
-                setTab(next)
-                // Texts always edits the main language; the preview follows the tab.
-                if (next === 'texts') setEditLang('')
+                setTab(v as TabId | '')
+                // Texts always edits the main language; the preview follows the group.
+                if (v === 'texts') setEditLang('')
               }}
-              className="min-w-0 gap-4"
+              className="min-w-0 rounded-lg border px-4"
             >
-              <TabsList className="h-auto! w-full flex-wrap justify-start [&>*]:flex-none">
-                {TABS.map((item) => (
-                  <TabsTrigger key={item.id} value={item.id}>
-                    {t(item.label)}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
+              {TABS.map((item) => (
+                <AccordionItem key={item.id} value={item.id}>
+                  <AccordionTrigger>
+                    <span className="min-w-0 flex-1">
+                      <span className="block">{item.id === 'texts' ? t(`page.textsFor.${previewState}`) : t(item.label)}</span>
+                      <span className="block truncate text-[13px] font-normal text-muted-foreground">{summary(item.id)}</span>
+                    </span>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                    {item.id === 'texts' ? <TextEditor target="main" /> : null}
+                    {item.id === 'look' ? <LookTab /> : null}
+                    {item.id === 'layout' ? <LayoutTab /> : null}
+                    {item.id === 'mascot' ? <MascotTab /> : null}
+                    {item.id === 'progress' ? <ProgressTab /> : null}
+                    {item.id === 'languages' ? <LanguagesTab /> : null}
+                    {item.id === 'advanced' ? <AdvancedTab /> : null}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
 
-              <TabsContent value="texts">
-                <TextEditor target="main" />
-              </TabsContent>
-              <TabsContent value="look">
-                <LookTab />
-              </TabsContent>
-              <TabsContent value="layout">
-                <LayoutTab />
-              </TabsContent>
-              <TabsContent value="mascot">
-                <MascotTab />
-              </TabsContent>
-              <TabsContent value="progress">
-                <ProgressTab />
-              </TabsContent>
-              <TabsContent value="languages">
-                <LanguagesTab />
-              </TabsContent>
-              <TabsContent value="advanced">
-                <AdvancedTab />
-              </TabsContent>
-            </Tabs>
-
-            <div className="min-w-0 xl:sticky xl:top-4">
+            <div className="min-w-0 lg:sticky lg:top-20">
               <PreviewPane
                 page={page}
                 state={previewState}

@@ -76,7 +76,13 @@
     "signIn": "Sign in",
     "enterBoth": "Enter your username and password.",
     "sessionEnded": "Your session has ended. Please sign in again.",
-    "signedOut": "You have been signed out."
+    "signedOut": "You have been signed out.",
+    "sso": {
+      "button": "Sign in with single sign-on",
+      "expired": "Sign-in took too long. Try again.",
+      "failed": "Single sign-on failed. The server log says why.",
+      "denied": "That account is not allowed to sign in here."
+    }
   },
   "pw": {
     "hint": "At least 8 characters. A few random words work well.",
@@ -120,7 +126,8 @@
     "signOutDirtyTitle": "Sign out with unsaved changes?",
     "signOutDirtyDesc": "Your unsaved changes will be lost.",
     "restartTitle": "Restart Tamamo to apply the new listen addresses",
-    "restartDesc": "Tamamo is still listening on the old addresses. New: proxy {proxy}, admin {admin}."
+    "restartDesc": "Tamamo is still listening on the old addresses. New: proxy {proxy}, admin {admin}.",
+    "menu": "Menu"
   },
   "savebar": {
     "region": "Unsaved changes",
@@ -133,11 +140,12 @@
     "saveError": "Couldn't save your changes",
     "discardTitle": "Discard unsaved changes?",
     "discardDesc": "Everything you changed since the last save will be undone.",
-    "discarded": "Changes discarded"
+    "discarded": "Changes discarded",
+    "changed": "Changed: {what}."
   },
   "scope": {
     "editing": "Editing",
-    "global": "Global settings (default site)",
+    "global": "Global settings",
     "optionGlobal": "{name} — uses global",
     "optionOwn": {
       "protection": "{name} — own protection settings",
@@ -171,6 +179,15 @@
       "protection": "{name} now has its own protection settings",
       "rules": "{name} now has its own rules",
       "page": "{name} now has its own checking page"
+    },
+    "usedBy": "Used by {n} of {total} sites.",
+    "hasOwn": {
+      "protection_one": "{names} has its own settings.",
+      "protection_other": "{names} have their own settings.",
+      "rules_one": "{names} has its own rules.",
+      "rules_other": "{names} have their own rules.",
+      "page_one": "{names} has its own page.",
+      "page_other": "{names} have their own page."
     }
   },
   "chart": {
@@ -181,7 +198,7 @@
   },
   "stat": {
     "requests": "Requests",
-    "challenged": "Challenged",
+    "challenged": "Checked",
     "solved": "Solved",
     "blocked": "Blocked"
   },
@@ -250,7 +267,26 @@
     "topPathsDesc": "Most requested paths that got checked or blocked.",
     "topPathsEmpty": "No paths recorded yet.",
     "noTraffic": "No traffic yet",
-    "noTrafficDesc": "Point your visitors at Tamamo (listening on {listen}) and requests will show up here within seconds."
+    "noTrafficDesc": "Point your visitors at Tamamo (listening on {listen}) and requests will show up here within seconds.",
+    "summary_one": "Protection is on for {sites} site. {rules} global rules are active.",
+    "summary_other": "Protection is on for {sites} sites. {rules} global rules are active.",
+    "summaryOff": "Protection is off.",
+    "updates": "Updates every 10 seconds",
+    "happened": "What happened to requests",
+    "last24": "Last 24 hours",
+    "letThrough": "Let through",
+    "latest": "Latest events",
+    "openActivity": "Open Activity",
+    "noEvents": "No events yet.",
+    "kind": {
+      "challenge": "Checked",
+      "solve": "Solved",
+      "fail": "Failed",
+      "block": "Blocked"
+    },
+    "sitesTitle": "Sites, last 24 hours",
+    "manageSites": "Manage sites",
+    "siteLine": "{checked} checked, {blocked} blocked"
   },
   "kind": {
     "challenge": "Challenged",
@@ -331,7 +367,7 @@
     "block": "Block"
   },
   "protection": {
-    "desc": "How hard the check is, who has to take it, and how long a pass lasts.",
+    "desc": "How hard the check is, and what runs before it.",
     "enabled": "Protect my site",
     "enabledDesc": "When off, Tamamo is a plain reverse proxy: every request goes straight through and no rule runs.",
     "difficulty": "Difficulty",
@@ -355,7 +391,7 @@
     "passesDesc": "After solving the check, a visitor gets a signed cookie (a \"pass\") and is not asked again until it expires.",
     "passHours": "Visitors stay verified for",
     "passHoursHelp": "Currently {current}. Shorter means more checks; longer means a stolen pass works longer.",
-    "challengeMinutes": "Visitors must finish the check within",
+    "challengeMinutes": "Finish the check within",
     "challengeMinutesHelp": "A checking page left open longer than this has to start over.",
     "bindIp": "Tie the pass to the visitor’s network",
     "bindIpDesc": "A pass stops working if it is used from a different network (/24 for IPv4, /64 for IPv6). Stops pass sharing, but people on mobile data may be asked again.",
@@ -366,20 +402,28 @@
     "cookieNameHelp": "Letters, digits, `-` and `_`. Changing it signs every visitor out.",
     "cookieDomain": "Cookie domain",
     "cookieDomainHelp": "Leave empty for the exact host. Set to `example.com` to share one pass across its subdomains.",
-    "maxFailures": "Max failed attempts per minute",
-    "maxFailuresHelp": "Visitors who submit more wrong answers than this get blocked for a minute. 0 turns the limit off."
+    "maxFailures": "Failed attempts allowed",
+    "maxFailuresHelp": "Visitors who submit more wrong answers than this get blocked for a minute. 0 turns the limit off.",
+    "check": "The check",
+    "checkDesc": "What a browser has to do before it gets in, and how long that lasts.",
+    "recommended": "recommended",
+    "hashes": "{n} hashes",
+    "custom": "Custom",
+    "passWarn": "A longer pass also works longer if it is stolen.",
+    "passesShort": "The signed cookie a visitor gets after the check."
   },
   "rules": {
     "descShort": "Rules decide what happens to each request.",
-    "desc": "Rules decide what happens to each request. They are checked top to bottom and the first match wins; anything no rule matches gets the default action from Protection.",
+    "desc": "Rules decide who gets in without a check, who is checked and who is blocked.",
     "mode": {
       "label": "Editor",
       "visual": "Visual editor",
-      "file": "File (tamamo.yaml)"
+      "file": "File (tamamo.yaml)",
+      "crawlers": "Verified crawlers"
     },
     "addPreset": "Add preset",
     "presets": "Ready-made rules",
-    "restore": "Restore default rules",
+    "restore": "Restore defaults",
     "restoreDesc": "Replace all rules with the ones Tamamo ships with.",
     "restoreTitle": "Restore the default rules?",
     "restoreConfirmDesc": "All your current rules are replaced. You can still discard this before saving.",
@@ -445,7 +489,30 @@
     "methods": "Methods",
     "methodsHelp": "None ticked means any method.",
     "headers": "Headers",
-    "headersHelp": "The header must be present and its value must match the pattern."
+    "headersHelp": "The header must be present and its value must match the pattern.",
+    "verify": "Verify by IP",
+    "verifyHelp": "A visitor calling itself one of the crawlers on your lists must also connect from that crawler's addresses. Names without a list are let in on the name alone.",
+    "verified": "Verified by IP",
+    "nameOnly": "User agent only",
+    "defaultRow": "Anything no rule matched",
+    "defaultChange": "Change in Protection",
+    "blank": "Blank rule",
+    "canVerify": "Can verify {n} of {total} names by address.",
+    "legendCan": "Address can be verified",
+    "legendName": "User agent only",
+    "then": "Then",
+    "editConditions": "Edit conditions",
+    "closeConditions": "Close conditions",
+    "syntaxShort": "* is a wildcard. Start with re: for a regular expression. One value per line; any line may match.",
+    "firstWins": "First match wins",
+    "matchesSince": "Matches since {date}",
+    "defaultRowDesc": "Always last",
+    "or": "or",
+    "everyRequest": "Every request",
+    "pathIs": "Path is {what}",
+    "agentContains": "User agent contains {what}",
+    "agentAny": "User agent contains any of {n} names",
+    "addressIs": "Address is {what}"
   },
   "rulesFile": {
     "pageDesc": "All rules — global and per site — as YAML, exactly as they are stored in tamamo.yaml. Handy for bulk edits, copying rules between servers and keeping them in version control.",
@@ -482,8 +549,8 @@
     "example": "Example rules"
   },
   "tester": {
-    "title": "Rule tester",
-    "desc": "Describe a request and see which rule catches it.",
+    "title": "Try a request",
+    "desc": "Uses the rules as you see them, saved or not.",
     "run": "Test request",
     "error": "Couldn't test the request",
     "savedOnly": "The tester uses your saved rules",
@@ -495,13 +562,29 @@
     "ip": "IP address",
     "agent": "User agent",
     "matched": "Matched",
-    "noMatch": "No rule matched",
+    "noMatch": "No rule matched.",
     "verdict": {
       "allow": "This request would be let through.",
       "challenge": "This request would be shown the checking page at difficulty {n}.",
       "block": "This request would be blocked."
     },
-    "verdictOther": "This request would get “{action}”."
+    "verdictOther": "This request would get “{action}”.",
+    "verification": {
+      "verified": "{name}: the address is on its list.",
+      "fake": "{name}: the address is not on its list.",
+      "unverifiable": "{name} could not be checked: its list has no addresses yet."
+    },
+    "fake": "Fake ClaudeBot",
+    "real": "Real ClaudeBot",
+    "more": "More",
+    "outcome": {
+      "allow": "Let through",
+      "challenge": "Checked",
+      "block": "Blocked"
+    },
+    "byRule": "Rule {n}, “{name}”.",
+    "nameOnly": "Only the name was checked.",
+    "unlisted": "Nothing can verify this crawler, so it is checked."
   },
   "page": {
     "desc": "What visitors see while their browser proves it is not a bot. Changes show in the preview right away; visitors see them after you save.",
@@ -532,7 +615,7 @@
       "progress": "Progress & timing",
       "css": "Custom CSS"
     },
-    "reset": "Reset page to defaults",
+    "reset": "Reset to defaults",
     "resetTitle": "Reset the checking page?",
     "resetDesc": "Texts, colors, layout and custom CSS go back to the defaults. Uploaded images stay (reset them one by one in the Mascot tab). You can still discard this before saving.",
     "resetConfirm": "Reset page",
@@ -589,7 +672,8 @@
       "buttons": "Buttons",
       "retry": "Retry button",
       "continue": "Continue button",
-      "continueHelp": "Shown when automatic redirect is off."
+      "continueHelp": "Shown when automatic redirect is off.",
+      "more": "More texts and labels"
     },
     "labels": {
       "title": "Other wording",
@@ -788,6 +872,38 @@
       "errCredit": "Custom CSS can't target the credit line (the word 'credit' is not allowed).",
       "targets": "Things you can target",
       "targetsDesc": "The page’s main classes and CSS variables. Overriding a variable on :root is usually easiest."
+    },
+    "summary": {
+      "theme": {
+        "light": "Light",
+        "dark": "Dark",
+        "auto": "Follows the device"
+      },
+      "layout": {
+        "card": "Card",
+        "split": "Split",
+        "minimal": "Minimal"
+      },
+      "progress": {
+        "bar": "Bar",
+        "ring": "Ring",
+        "dots": "Dots",
+        "spinner": "Spinner",
+        "none": "None"
+      },
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "translations_one": "{n} translation",
+      "translations_other": "{n} translations",
+      "customCss": "Custom CSS",
+      "noCss": "None"
+    },
+    "previewCaption": "The preview never runs a real check. The “Protected by Tamamo” credit always stays on the page; choose where it sits under Layout.",
+    "textsFor": {
+      "checking": "Text while checking",
+      "success": "Text on success",
+      "denied": "Text when denied",
+      "error": "Text on error"
     }
   },
   "palette": {
@@ -831,13 +947,13 @@
     "mascot": "Mascot and background"
   },
   "sites": {
-    "desc": "Protect several websites with one Tamamo. A site is picked by the host name visitors use, and can have its own protection settings, rules and checking page.",
+    "desc": "Tamamo picks the site by the host name a visitor uses.",
     "add": "Add site",
     "newName": "Site {n}",
     "unnamed": "Unnamed site",
     "alwaysOn": "Always on",
     "defaultDesc": "Serves every host name that no other site claims. Uses the global settings.",
-    "nginx": "Use with a proxy",
+    "nginx": "Show proxy config",
     "upstream": "Upstream",
     "settings": "Settings",
     "noHosts": "No host names yet",
@@ -884,7 +1000,30 @@
     "hosts": "Host names",
     "hostsHelp": "One per line. `*.example.com` matches every subdomain. Exact names win over wildcards.",
     "none": "Only the default site so far",
-    "noneDesc": "Add a site when you protect more than one domain, or when one of them needs different rules or a different checking page."
+    "noneDesc": "Add a site when you protect more than one domain, or when one of them needs different rules or a different checking page.",
+    "anyHost": "Every other host name",
+    "count_one": "1 default site and {n} more",
+    "count_other": "1 default site and {n} more",
+    "sendsTo": "Sends traffic to",
+    "emptyUpstream": "Empty uses the global upstream.",
+    "hostsWildcard": "`*.example.org` matches every subdomain.",
+    "col": {
+      "protection": "Protection",
+      "rules": "Rules",
+      "page": "Page",
+      "requests": "Requests 24 h"
+    },
+    "own_": "Own",
+    "global_": "Global",
+    "footer": "Global means the site follows the global settings and changes with them. Own is a separate copy.",
+    "ownTitle": "Settings of its own",
+    "follows": "Follows global",
+    "editOwn": {
+      "protection": "Edit the protection for {name}",
+      "rules": "Edit the rules for {name}",
+      "page": "Edit the page for {name}"
+    },
+    "deleteHead": "Delete this site"
   },
   "nginx": {
     "configLabel": "{proxy} configuration",
@@ -1043,5 +1182,138 @@
     "desc": "Preferences for this admin panel. Tamamo's own settings are on the other pages.",
     "interface": "Interface",
     "interfaceDesc": "The language of this admin panel. Your choice is remembered in this browser."
+  },
+  "crawlers": {
+    "newList": "New list",
+    "fakeTitle": "Fake crawlers",
+    "fakeDesc": "The right name from the wrong address.",
+    "fakeAction": "A fake crawler gets",
+    "listsTitle": "Address lists",
+    "listsDesc": "The owners publish these addresses. Tamamo keeps a copy and refreshes it every day. Your own edits stay.",
+    "notInUse": "No saved rule verifies yet, so nothing is fetched. Switch verification on in an allow rule.",
+    "refresh": "Refresh now",
+    "addList": "Add list",
+    "col": {
+      "crawler": "Crawler",
+      "agents": "User agent contains",
+      "addresses": "Addresses",
+      "on": "On",
+      "owner": "Owner",
+      "crawlers": "Crawlers",
+      "list": "List",
+      "ranges": "Ranges",
+      "status": "Status",
+      "verify": "Verify",
+      "resolves": "Must resolve to"
+    },
+    "own": "Your list",
+    "ranges_one": "{n} range",
+    "ranges_other": "{n} ranges",
+    "fetched": "Fetched {when}",
+    "neverFetched": "Not fetched yet",
+    "edited": "Edited",
+    "fetchFailed": "Fetch failed",
+    "editList": "Edit {name}",
+    "enabled": "Use the {name} list",
+    "editorDesc": "Changes apply when you save.",
+    "name": "Name",
+    "agents": "User agent contains",
+    "agentsHelp": "One per line, for example mymonitor.",
+    "url": "Fetched from",
+    "urlPresetHelp": "The new address is fetched when you save. Empty uses the publisher's own.",
+    "urlHelp": "Optional. An https address with JSON prefixes or one range per line.",
+    "add": "Add your own ranges",
+    "remove": "Removed ranges",
+    "rangeHelp": "One address or CIDR range per line.",
+    "removeHelp": "Published ranges to ignore, written exactly as below.",
+    "badRange": "Not a usable address or range: {list}",
+    "published": "From the published list. A range you switch off stays off.",
+    "deleteList": "Delete list",
+    "reset": "Reset to preset",
+    "done": "Done",
+    "dnsTitle": "Search engines by reverse DNS",
+    "dnsDesc": "For crawlers without a published list: the address must resolve to the owner's domain.",
+    "dnsFollowsGlobal": "This site follows the global protection settings. Switch to Global settings to change this.",
+    "pageDesc": "A crawler that names itself must also come from an address its owner publishes.",
+    "master": "Verify crawlers",
+    "masterDesc": "Optional. Switches on “Verify by IP” in every allow rule. You can switch single rules off in Rules.",
+    "fake": "A fake gets",
+    "blocked": "Blocked",
+    "checked": "Checked",
+    "unlisted": "A crawler with no list",
+    "unlistedDesc": "Names in a verifying rule that nothing can check.",
+    "staysAllowed": "Stays allowed",
+    "isChecked": "Is checked",
+    "stat": {
+      "title": "Names your allow rules verify",
+      "of": "of {total}",
+      "verified": "Verified",
+      "could": "Could be verified",
+      "never": "No way to verify"
+    },
+    "lists": "Published IP lists",
+    "status": {
+      "off": "Off",
+      "fresh": "Refreshed {when}",
+      "stale": "Couldn't refresh. Using the list from {when}.",
+      "never": "Never fetched. Allowed on its name only."
+    },
+    "edit": "Edit",
+    "offline": "Is this server offline? Open a list with Edit and paste its ranges. Tamamo uses them until a list can be fetched.",
+    "dns": "Reverse DNS",
+    "early": "Early reverse DNS check",
+    "earlyDesc": "An older setting that checks search engines before any rule. Rules can do this now.",
+    "ownTitle": "Your own lists",
+    "ownDesc": "For a partner's bot or a monitor that has fixed addresses.",
+    "namePlaceholder": "Partner bot",
+    "fromUrl": "From a URL",
+    "paste": "Paste ranges",
+    "useRange": "Use {range}",
+    "shared": "Address lists are shared by every site."
+  },
+  "path": {
+    "title": "What each request goes through",
+    "desc": "In this order. The first step that decides wins.",
+    "on": "On",
+    "off": "Off",
+    "always": "Always",
+    "count": "{n} on",
+    "step": {
+      "honeypot": "Honeypot",
+      "unprotected": "Never checked",
+      "bypass": "Bypass headers",
+      "dns": "Search engines by reverse DNS",
+      "rate": "Rate limit",
+      "webhooks": "Webhooks",
+      "modules": "Modules",
+      "rules": "Rules",
+      "fallback": "Anything no rule matched",
+      "verified": "Verified crawlers"
+    },
+    "default": "Default",
+    "setUp": "Set up in Rules",
+    "openModules": "Open Modules",
+    "sum": {
+      "honeypot": "{n} trap paths. A visitor that opens one is blocked for {hours} h.",
+      "noPaths": "Every page is checked.",
+      "bypass": "Requests with a secret header skip everything.",
+      "verified": "Crawlers must come from their owners' addresses.",
+      "rate": "{n} requests per {seconds} s for one address.",
+      "webhooks": "Ask your own service about a request.",
+      "modules": "Compiled-in extensions.",
+      "rules": "{n} rules, first match wins.",
+      "honeypotEmpty": "Bans anyone who opens a trap page such as /wp-login.php."
+    }
+  },
+  "attention": {
+    "title": "Needs attention",
+    "unverified_one": "{n} allow rule trusts a crawler by name alone",
+    "unverified_other": "{n} allow rules trust crawlers by name alone",
+    "unverifiedDesc": "Any script can use these names. {verifiable} of {total} names can be checked by IP address.",
+    "lists": "Some address lists could not be fetched",
+    "listsDesc": "The last good copy is still used: {lists}.",
+    "openRules": "Open Rules",
+    "verify": "Verify crawlers",
+    "openServer": "Open Server"
   }
 }

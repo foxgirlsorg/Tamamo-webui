@@ -5,11 +5,11 @@ const en = {
   page: {
     tabs: {
       texts: 'Texts',
-      look: 'Look & theme',
-      mascot: 'Mascot & images',
-      progress: 'Progress & behavior',
+      look: 'Look',
+      mascot: 'Mascot and images',
+      progress: 'Progress and timing',
       languages: 'Languages',
-      advanced: 'Advanced & CSS',
+      advanced: 'Custom CSS',
     },
     slot: {
       uploading: 'Uploading…',
@@ -21,11 +21,11 @@ const ru = {
   page: {
     tabs: {
       texts: 'Тексты',
-      look: 'Оформление и тема',
+      look: 'Оформление',
       mascot: 'Маскот и изображения',
-      progress: 'Прогресс и поведение',
+      progress: 'Прогресс и тайминги',
       languages: 'Языки',
-      advanced: 'Дополнительно и CSS',
+      advanced: 'Свой CSS',
     },
     slot: {
       uploading: 'Загрузка…',
@@ -37,11 +37,11 @@ const uk = {
   page: {
     tabs: {
       texts: 'Тексти',
-      look: 'Оформлення і тема',
+      look: 'Оформлення',
       mascot: 'Маскот і зображення',
-      progress: 'Прогрес і поведінка',
+      progress: 'Прогрес і таймінги',
       languages: 'Мови',
-      advanced: 'Додатково і CSS',
+      advanced: 'Власний CSS',
     },
     slot: {
       uploading: 'Завантаження…',

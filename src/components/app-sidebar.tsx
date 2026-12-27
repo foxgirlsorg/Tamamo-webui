@@ -2,7 +2,8 @@ import { ChevronsUpDown, LogOut, PanelsTopLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
 
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Mascot } from '@/components/mascot'
+import { UserAvatar } from '@/components/user-avatar'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,19 +30,19 @@ import { NAV_GROUPS, NAV_ITEMS } from '@/lib/navigation'
 
 interface AppSidebarProps {
   username: string
-  version: string
+  /** Display name from single sign-on, or "". */
+  displayName: string
+  hasPicture: boolean
   onSignOut: () => void
 }
 
 /** Left navigation: wordmark, grouped screens, user menu and version. */
-export function AppSidebar({ username, version, onSignOut }: AppSidebarProps) {
+export function AppSidebar({ username, displayName, hasPicture, onSignOut }: AppSidebarProps) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const name = username || 'admin'
-  const initials = name.slice(0, 2).toUpperCase()
+  const name = displayName || username || 'admin'
   // Pages that running modules add to the web UI get their own group.
   const modulePages = runningPages(useModulesInfo().data)
-  const versionLabel = version ? `v${version.replace(/^v/, '')}` : t('about.devBuild')
 
   return (
     <Sidebar collapsible="icon">
@@ -49,8 +50,9 @@ export function AppSidebar({ username, version, onSignOut }: AppSidebarProps) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link to="/overview">
-                <div className="grid flex-1 text-left leading-tight">
+              <Link to="/overview" aria-label="Tamamo">
+                <Mascot />
+                <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
                   <span className="truncate text-base font-semibold tracking-tight">Tamamo</span>
                   <span className="truncate text-xs text-muted-foreground">{t('shell.tagline')}</span>
                 </div>
@@ -107,9 +109,7 @@ export function AppSidebar({ username, version, onSignOut }: AppSidebarProps) {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton size="lg" aria-label={t('shell.signOut')}>
-                  <Avatar className="size-8 rounded-lg">
-                    <AvatarFallback className="rounded-lg">{initials}</AvatarFallback>
-                  </Avatar>
+                  <UserAvatar name={name} hasPicture={hasPicture} />
                   <div className="grid flex-1 text-left leading-tight">
                     <span className="truncate font-medium">{name}</span>
                     <span className="truncate text-xs text-muted-foreground">{t('shell.role')}</span>
@@ -126,14 +126,6 @@ export function AppSidebar({ username, version, onSignOut }: AppSidebarProps) {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <Link
-              to="/about"
-              className="block px-2 py-1 text-xs text-muted-foreground hover:text-foreground group-data-[collapsible=icon]:hidden"
-            >
-              {t('shell.version')}: {versionLabel}
-            </Link>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

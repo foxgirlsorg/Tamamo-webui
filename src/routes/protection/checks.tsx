@@ -6,16 +6,14 @@ import { useTranslation } from 'react-i18next'
 
 import { Field, NumberField } from '@/components/fields'
 import { ListTextarea } from '@/components/list-textarea'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import type { BypassHeader, OnError, Protection, RateLimit, VerifiedBots, Webhook } from '@/lib/types'
+import type { BypassHeader, OnError, Protection, RateLimit, Webhook } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 /** Limits the Go backend enforces (internal/config/config.go, validateChecks). */
@@ -47,100 +45,53 @@ function formatWindow(lang: string, seconds: number): string {
   }
 }
 
-/** The checks that run before the rules: honeypot, unprotected pages, bypass headers, verified bots, rate limit and webhooks. */
-export function ProtectionChecks({ protection: p, edit }: ChecksProps) {
-  const { t } = useTranslation()
-  return (
-    <section className="space-y-4" aria-labelledby="checks-title">
-      <div className="space-y-1">
-        <h2 id="checks-title" className="text-lg font-semibold tracking-tight">
-          {t('checks.title')}
-        </h2>
-        <p className="max-w-prose text-sm text-muted-foreground">{t('checks.desc')}</p>
-      </div>
-      <HoneypotCard protection={p} edit={edit} />
-      <UnprotectedCard protection={p} edit={edit} />
-      <BypassHeadersCard headers={p.bypass_headers} edit={edit} />
-      <VerifiedBotsCard bots={p.verified_bots} edit={edit} />
-      <RateLimitCard rate={p.rate_limit} edit={edit} />
-      <WebhooksCard hooks={p.webhooks} edit={edit} />
-    </section>
-  )
-}
-
-/** Crawlers the backend can confirm by reverse DNS (internal/checks/verifiedbots.go). */
-const VERIFIED_BOTS = 'Googlebot, Bingbot, Yandex, Baiduspider, Applebot, PetalBot, MojeekBot'
-
 // ---- honeypot ---------------------------------------------------------------
 
-function HoneypotCard({ protection: p, edit }: ChecksProps) {
+export function HoneypotFields({ protection: p, edit }: ChecksProps) {
   const { t, i18n } = useTranslation()
   const hp = p.honeypot
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('checks.honeypot.title')}</CardTitle>
-        <CardDescription>{t('checks.honeypot.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="honeypot-enabled">{t('checks.honeypot.enabled')}</Label>
-          <Switch
-            id="honeypot-enabled"
-            checked={hp.enabled}
-            onCheckedChange={(v) => edit((x) => void (x.honeypot.enabled = v))}
+    <div className="space-y-4">
+      <div className="grid items-start gap-5 md:grid-cols-2">
+        <ListTextarea
+          id="honeypot-paths"
+          label={t('checks.honeypot.paths')}
+          help={t('checks.honeypot.pathsHelp')}
+          placeholder={['/wp-login.php', '/.env', '/phpmyadmin/*'].join('\n')}
+          rows={4}
+          list={hp.paths}
+          onChange={(list) => edit((x) => void (x.honeypot.paths = list))}
+        />
+        <Field
+          id="honeypot-hours"
+          label={t('checks.honeypot.hours')}
+          help={t('checks.honeypot.hoursHelp', { current: formatWindow(i18n.language, p.pass_hours * 3600) })}
+        >
+          <NumberField
+            id="honeypot-hours"
+            value={hp.ban_hours}
+            onChange={(v) => edit((x) => void (x.honeypot.ban_hours = v))}
+            min={0}
+            max={8760}
+            suffix={t('unit.hours')}
+            aria-describedby="honeypot-hours-help"
           />
-        </div>
-        {hp.enabled ? (
-          <>
-            <div className="grid items-start gap-5 md:grid-cols-2">
-              <ListTextarea
-                id="honeypot-paths"
-                label={t('checks.honeypot.paths')}
-                help={t('checks.honeypot.pathsHelp')}
-                placeholder={['/wp-login.php', '/.env', '/phpmyadmin/*'].join('\n')}
-                rows={4}
-                list={hp.paths}
-                onChange={(list) => edit((x) => void (x.honeypot.paths = list))}
-              />
-              <Field
-                id="honeypot-hours"
-                label={t('checks.honeypot.hours')}
-                help={t('checks.honeypot.hoursHelp', { current: formatWindow(i18n.language, p.pass_hours * 3600) })}
-              >
-                <NumberField
-                  id="honeypot-hours"
-                  value={hp.ban_hours}
-                  onChange={(v) => edit((x) => void (x.honeypot.ban_hours = v))}
-                  min={0}
-                  max={8760}
-                  suffix={t('unit.hours')}
-                  aria-describedby="honeypot-hours-help"
-                />
-              </Field>
-            </div>
-            <Alert>
-              <Info aria-hidden />
-              <AlertDescription>{t('checks.honeypot.ipNote')}</AlertDescription>
-            </Alert>
-          </>
-        ) : null}
-      </CardContent>
-    </Card>
+        </Field>
+      </div>
+      <p className="flex items-start gap-2 text-xs text-muted-foreground">
+        <Info aria-hidden className="size-4 shrink-0" />
+        {t('checks.honeypot.ipNote')}
+      </p>
+    </div>
   )
 }
 
 // ---- unprotected paths and passes from other sites ----------------------------
 
-function UnprotectedCard({ protection: p, edit }: ChecksProps) {
+export function UnprotectedFields({ protection: p, edit }: ChecksProps) {
   const { t } = useTranslation()
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('checks.open.title')}</CardTitle>
-        <CardDescription>{t('checks.open.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid items-start gap-5 md:grid-cols-2">
+    <div className="grid items-start gap-5 md:grid-cols-2">
         <ListTextarea
           id="unprotected-paths"
           label={t('checks.open.paths')}
@@ -159,51 +110,13 @@ function UnprotectedCard({ protection: p, edit }: ChecksProps) {
           list={p.accept_passes_from}
           onChange={(list) => edit((x) => void (x.accept_passes_from = list))}
         />
-      </CardContent>
-    </Card>
-  )
-}
-
-// ---- verified bots ----------------------------------------------------------
-
-function VerifiedBotsCard({ bots, edit }: { bots: VerifiedBots; edit: ChecksProps['edit'] }) {
-  const { t } = useTranslation()
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('checks.bots.title')}</CardTitle>
-        <CardDescription>{t('checks.bots.desc', { bots: VERIFIED_BOTS })}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="bots-enabled">{t('checks.bots.enabled')}</Label>
-          <Switch
-            id="bots-enabled"
-            checked={bots.enabled}
-            onCheckedChange={(v) => edit((p) => void (p.verified_bots.enabled = v))}
-          />
-        </div>
-        {bots.enabled ? (
-          <Field id="bots-action" label={t('checks.bots.action')} help={t('checks.bots.actionHelp')}>
-            <Select value={bots.action} onValueChange={(v) => edit((p) => void (p.verified_bots.action = v as VerifiedBots['action']))}>
-              <SelectTrigger id="bots-action" className="w-full sm:w-80" aria-describedby="bots-action-help">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="block">{t('checks.rate.actionBlock')}</SelectItem>
-                <SelectItem value="challenge">{t('checks.rate.actionChallenge')}</SelectItem>
-              </SelectContent>
-            </Select>
-          </Field>
-        ) : null}
-      </CardContent>
-    </Card>
+    </div>
   )
 }
 
 // ---- bypass headers ---------------------------------------------------------
 
-function BypassHeadersCard({ headers, edit }: { headers: BypassHeader[]; edit: ChecksProps['edit'] }) {
+export function BypassFields({ headers, edit }: { headers: BypassHeader[]; edit: ChecksProps['edit'] }) {
   const { t } = useTranslation()
   // Indexes of rows whose secret is shown. A new or regenerated value is shown so it can be copied.
   const [shown, setShown] = useState<Set<number>>(() => new Set())
@@ -218,12 +131,7 @@ function BypassHeadersCard({ headers, edit }: { headers: BypassHeader[]; edit: C
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('checks.bypass.title')}</CardTitle>
-        <CardDescription>{t('checks.bypass.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <div className="space-y-4">
         {headers.length === 0 ? <p className="text-sm text-muted-foreground">{t('checks.bypass.none')}</p> : null}
 
         {headers.map((h, i) => {
@@ -326,32 +234,19 @@ function BypassHeadersCard({ headers, edit }: { headers: BypassHeader[]; edit: C
           <Plus aria-hidden />
           {t('checks.bypass.add')}
         </Button>
-      </CardContent>
-    </Card>
+    </div>
   )
 }
 
 // ---- rate limit -------------------------------------------------------------
 
-function RateLimitCard({ rate, edit }: { rate: RateLimit; edit: ChecksProps['edit'] }) {
+export function RateFields({ rate, edit }: { rate: RateLimit; edit: ChecksProps['edit'] }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const set = <K extends keyof RateLimit>(key: K, value: RateLimit[K]) => edit((p) => void (p.rate_limit[key] = value))
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('checks.rate.title')}</CardTitle>
-        <CardDescription>{t('checks.rate.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="rate-enabled">{t('checks.rate.enabled')}</Label>
-          <Switch id="rate-enabled" checked={rate.enabled} onCheckedChange={(v) => set('enabled', v)} />
-        </div>
-
-        {rate.enabled ? (
-          <>
+    <div className="space-y-5">
             <div className="grid items-start gap-5 md:grid-cols-3">
               <Field id="rate-requests" label={t('checks.rate.requests')}>
                 <NumberField id="rate-requests" value={rate.requests} min={1} max={1_000_000} onChange={(v) => set('requests', v)} />
@@ -403,26 +298,18 @@ function RateLimitCard({ rate, edit }: { rate: RateLimit; edit: ChecksProps['edi
                 </div>
               </CollapsibleContent>
             </Collapsible>
-          </>
-        ) : null}
-      </CardContent>
-    </Card>
+    </div>
   )
 }
 
 // ---- webhooks ---------------------------------------------------------------
 
-function WebhooksCard({ hooks, edit }: { hooks: Webhook[]; edit: ChecksProps['edit'] }) {
+export function WebhookList({ hooks, edit }: { hooks: Webhook[]; edit: ChecksProps['edit'] }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState<number | null>(null)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('checks.hooks.title')}</CardTitle>
-        <CardDescription>{t('checks.hooks.desc')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <div className="space-y-3">
         {hooks.length === 0 ? <p className="text-sm text-muted-foreground">{t('checks.hooks.none')}</p> : null}
 
         {hooks.map((h, i) => (
@@ -463,8 +350,7 @@ function WebhooksCard({ hooks, edit }: { hooks: Webhook[]; edit: ChecksProps['ed
           <Plus aria-hidden />
           {t('checks.hooks.add')}
         </Button>
-      </CardContent>
-    </Card>
+    </div>
   )
 }
 

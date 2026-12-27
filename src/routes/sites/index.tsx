@@ -3,21 +3,20 @@ import './i18n'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
-import { Plus } from 'lucide-react'
+import { AlertTriangle, Plus } from 'lucide-react'
 
+import { LockedBadge } from '@/components/fields'
 import { PageHeader } from '@/components/page-header'
-import { Badge } from '@/components/ui/badge'
+import { TopBar } from '@/components/top-bar'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { api } from '@/lib/api'
-import { GLOBAL_SCOPE } from '@/lib/config'
 import { useDraft } from '@/lib/draft-context'
+import { formatNumber } from '@/lib/i18n'
 import type { Counters } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
-import { NginxDialog } from './nginx-dialog'
-import { SiteCard } from './site-card'
-import { SiteStatsGrid } from './stats'
+import { DefaultSitePanel, SitePanel } from './site-panel'
 
 /** Random temporary ID for a new site. The real ID is derived from the name on save. */
 function newId(): string {
@@ -26,11 +25,12 @@ function newId(): string {
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')
 }
 
-/** Sites screen: the default site, then one collapsible card per site. */
+/** Sites screen: a table of sites and the selected one's settings beside it. */
 export function SitesPage() {
   const { t } = useTranslation()
-  const { draft, setDraft } = useDraft()
-  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => new Set())
+  const { draft, setDraft, effective, locked } = useDraft()
+  /** Index in draft.sites of the site in the panel; -1 is the default site, null none. */
+  const [selected, setSelected] = useState<number | null>(-1)
   const [freshId, setFreshId] = useState<string | null>(null)
 
   // Counters are optional: the screen works without them. Polls while the tab is visible.
@@ -74,14 +74,6 @@ export function SitesPage() {
     return e
   }
 
-  const setOpen = (id: string, open: boolean) =>
-    setOpenIds((prev) => {
-      const next = new Set(prev)
-      if (open) next.add(id)
-      else next.delete(id)
-      return next
-    })
-
   const addSite = () => {
     const id = newId()
     setDraft((d) => {
@@ -98,12 +90,36 @@ export function SitesPage() {
         page: structuredClone(d.page),
       })
     })
-    setOpen(id, true)
+    setSelected(sites.length)
     setFreshId(id)
   }
 
+  // A deleted or discarded site falls back to the default one.
+  const index = selected === null || selected < sites.length ? selected : -1
+  const site = index !== null && index >= 0 ? sites[index] : null
+  const count = (id: string, key: 'requests' | 'blocked') => {
+    const c = counterFor(id)
+    return c ? formatNumber(c[key] || 0) : '—'
+  }
+  const own = (value: boolean) => (value ? <span className="font-semibold">{t('sites.own_')}</span> : <span className="text-muted-foreground">{t('sites.global_')}</span>)
+  const defaultTarget = effective.server.target || t('common.notSet')
+  const rows = [
+    { i: -1, id: 'default', name: t('common.defaultSite'), hosts: t('sites.anyHost'), bad: false, target: defaultTarget, sections: [false, false, false] },
+    ...sites.map((s, i) => ({
+      i,
+      id: s.id,
+      name: s.name.trim() || t('sites.unnamed'),
+      hosts: s.hosts.join(', ') || '—',
+      bad: Object.keys(errorsFor(i)).length > 0,
+      target: s.target || effective.server.target || t('common.notSet'),
+      sections: [s.own_protection, s.own_rules, s.own_page],
+    })),
+  ]
+  const head = 'px-4 text-xs font-normal text-muted-foreground'
+
   return (
     <div className="space-y-6">
+      <TopBar left={<span className="text-[13px]">{t('sites.count', { count: sites.length, n: formatNumber(sites.length) })}</span>} />
       <PageHeader
         title={t('nav.sites')}
         description={t('sites.desc')}
@@ -115,87 +131,70 @@ export function SitesPage() {
         }
       />
 
-      <DefaultSiteCard counters={counterFor('default')} />
+      <div className="flex flex-wrap items-start gap-5">
+        <section className="min-w-0 flex-[999_1_32rem] rounded-lg border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className={head}>{t('overview.col.site')}</TableHead>
+                <TableHead className={cn(head, 'hidden md:table-cell')}>{t('sites.sendsTo')}</TableHead>
+                {(['protection', 'rules', 'page'] as const).map((section) => (
+                  <TableHead key={section} className={cn(head, 'hidden lg:table-cell')}>
+                    {t(`sites.col.${section}`)}
+                  </TableHead>
+                ))}
+                <TableHead className={cn(head, 'text-right')}>{t('sites.col.requests')}</TableHead>
+                <TableHead className={cn(head, 'text-right')}>{t('stat.blocked')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.i} data-state={row.i === index ? 'selected' : undefined} className="cursor-pointer" onClick={() => setSelected(row.i)}>
+                  <TableCell className="px-4 py-3">
+                    <button type="button" aria-current={row.i === index} className="block rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                      <span className="flex items-center gap-1.5 font-medium">
+                        {row.name}
+                        {row.bad ? <AlertTriangle aria-hidden className="size-3.5 shrink-0 text-destructive" /> : null}
+                      </span>
+                      <span className="block text-[13px] whitespace-normal text-muted-foreground">{row.hosts}</span>
+                    </button>
+                  </TableCell>
+                  <TableCell className="hidden px-4 font-mono text-xs md:table-cell">
+                    {row.target}
+                    {row.i === -1 && locked['server.target'] ? <LockedBadge env={locked['server.target']} className="mt-1 flex w-fit" /> : null}
+                  </TableCell>
+                  {row.sections.map((value, i) => (
+                    <TableCell key={i} className="hidden px-4 lg:table-cell">
+                      {own(value)}
+                    </TableCell>
+                  ))}
+                  <TableCell className="px-4 text-right tabular-nums">{count(row.id, 'requests')}</TableCell>
+                  <TableCell className="px-4 text-right tabular-nums">{count(row.id, 'blocked')}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <p className="border-t px-4 py-3 text-[13px] text-muted-foreground">{t('sites.footer')}</p>
+        </section>
 
-      {sites.length ? (
-        <div className="space-y-4">
-          {sites.map((site, i) => {
-            const errors = errorsFor(i)
-            return (
-              <SiteCard
-                key={`${i}-${site.id}`}
-                index={i}
+        {index !== null ? (
+          <div className="min-w-0 flex-[1_1_20rem]">
+            {site ? (
+              <SitePanel
+                key={`${index}-${site.id}`}
+                index={index}
                 site={site}
-                open={openIds.has(site.id)}
-                onOpenChange={(open) => setOpen(site.id, open)}
                 autoFocusName={site.id === freshId}
-                nameError={errors.name}
-                hostsError={errors.hosts}
-                counters={counterFor(site.id)}
+                nameError={errorsFor(index).name}
+                hostsError={errorsFor(index).hosts}
+                onClose={() => setSelected(null)}
               />
-            )
-          })}
-        </div>
-      ) : (
-        <Card>
-          <CardContent className="py-10 text-center">
-            <p className="font-medium">{t('sites.none')}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{t('sites.noneDesc')}</p>
-          </CardContent>
-        </Card>
-      )}
+            ) : (
+              <DefaultSitePanel />
+            )}
+          </div>
+        ) : null}
+      </div>
     </div>
-  )
-}
-
-/** The default site: serves every host name no other site claims. Always on. */
-function DefaultSiteCard({ counters }: { counters: Counters | null | undefined }) {
-  const { t } = useTranslation()
-  const { effective, setScope } = useDraft()
-  const [nginxOpen, setNginxOpen] = useState(false)
-
-  const linkClass = 'font-medium text-primary underline-offset-4 hover:underline'
-
-  return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1.5">
-          <CardTitle className="flex flex-wrap items-center gap-2">
-            {t('common.defaultSite')}
-            <Badge variant="outline">{t('sites.alwaysOn')}</Badge>
-          </CardTitle>
-          <CardDescription>{t('sites.defaultDesc')}</CardDescription>
-        </div>
-        <Button variant="outline" size="sm" className="shrink-0" onClick={() => setNginxOpen(true)}>
-          {t('sites.nginx')}
-        </Button>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <span className="text-muted-foreground">{t('sites.upstream')}</span>
-          <code className="font-mono text-xs">{effective.server.target || t('common.notSet')}</code>
-          <Link to="/server" className={linkClass}>
-            {t('common.change')}
-          </Link>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <span className="text-muted-foreground">{t('sites.settings')}</span>
-          {(['protection', 'rules', 'page'] as const).map((section, i) => (
-            <span key={section} className="flex items-center gap-2">
-              {i > 0 ? <span className="text-muted-foreground">·</span> : null}
-              <Link to={`/${section}`} onClick={() => setScope(GLOBAL_SCOPE)} className={linkClass}>
-                {t(`nav.${section}`)}
-              </Link>
-            </span>
-          ))}
-        </div>
-
-        <SiteStatsGrid counters={counters} />
-      </CardContent>
-
-      <NginxDialog site={null} open={nginxOpen} onOpenChange={setNginxOpen} />
-    </Card>
   )
 }

@@ -54,6 +54,7 @@ function normalizeRules(rules: Rule[] | undefined): Rule[] {
   return (rules ?? []).map((r) => ({
     ...r,
     note: r.note ?? '',
+    verify: !!r.verify,
     match: {
       paths: r.match?.paths ?? [],
       user_agents: r.match?.user_agents ?? [],
@@ -126,6 +127,12 @@ export function normalizeConfig(cfg: Config): Config {
     ...cfg,
     server: { ...cfg.server, trusted_proxies: cfg.server?.trusted_proxies ?? [] },
     admin: { ...cfg.admin, domains: cfg.admin?.domains ?? [] },
+    crawlers: {
+      action: cfg.crawlers?.action || 'block',
+      unlisted: cfg.crawlers?.unlisted || 'allow',
+      dns_off: cfg.crawlers?.dns_off ?? [],
+      lists: cfg.crawlers?.lists ?? [],
+    },
     protection: normalizeProtection(cfg.protection),
     rules: normalizeRules(cfg.rules),
     page: normalizePage(cfg.page),

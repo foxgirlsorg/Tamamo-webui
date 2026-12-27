@@ -16,6 +16,12 @@ export interface AppState {
   restart_required: boolean
   admin_listen: string
   listen: string
+  /** Single sign-on, when set up. label may be "". */
+  sso: { enabled: boolean; label: string }
+  /** From single sign-on; "" for password logins. */
+  name: string
+  /** GET /api/me/picture answers. */
+  has_picture: boolean
 }
 
 // ---- protection, rules, match -----------------------------------------------
@@ -111,6 +117,8 @@ export interface Rule {
   difficulty: number
   match: Match
   note: string
+  /** Crawlers named in the user agent must also connect from their own addresses. */
+  verify: boolean
 }
 
 // ---- checking page ----------------------------------------------------------
@@ -272,6 +280,66 @@ export interface AdminConfig {
   trusted_proxies: string[]
   username: string
   session_hours: number
+  sso: SsoConfig
+}
+
+export interface SsoConfig {
+  /** "" switches single sign-on off. */
+  issuer: string
+  client_id: string
+  /** Never sent by the server; saving "" keeps the stored one. */
+  client_secret?: string
+  redirect_url: string
+  allowed_emails: string[]
+  allowed_domains: string[]
+  label: string
+}
+
+// ---- verified crawlers ------------------------------------------------------
+
+/** The admin's changes to one address list. */
+export interface ListEdit {
+  id: string
+  /** Own lists only. */
+  name?: string
+  agents?: string[]
+  /** "": the preset's address. */
+  url?: string
+  disabled?: boolean
+  add?: string[]
+  remove?: string[]
+}
+
+export interface CrawlersConfig {
+  /** What a fake crawler gets. */
+  action: 'block' | 'challenge'
+  unlisted: 'allow' | 'challenge'
+  dns_off: string[]
+  lists: ListEdit[]
+}
+
+/** One list with the saved edits applied (GET /api/crawlers). */
+export interface CrawlerList {
+  id: string
+  provider: string
+  name: string
+  agents: string[]
+  url: string
+  preset: boolean
+  disabled: boolean
+  add: string[]
+  remove: string[]
+  /** As last fetched, before the edits. */
+  ranges: string[]
+  fetched_at: string | null
+  error: string
+  error_at: string | null
+}
+
+export interface CrawlersResponse {
+  lists: CrawlerList[]
+  /** False: no saved rule asks for verification, so nothing is fetched. */
+  in_use: boolean
 }
 
 export interface ServerConfig {
@@ -296,6 +364,7 @@ export interface Config {
   server: ServerConfig
   protection: Protection
   rules: Rule[]
+  crawlers: CrawlersConfig
   page: Page
   sites: Site[]
   modules: ModuleConfig[]
@@ -334,6 +403,7 @@ export interface ConfigResponse {
   locked: LockedMap
   uploads: UploadMap
   defaults: ConfigDefaults
+  sso_secret_set: boolean
 }
 
 // ---- stats ------------------------------------------------------------------
@@ -405,6 +475,9 @@ export interface TestRequest {
   user_agent: string
   ip: string
   headers?: Record<string, string>
+  /** Unsaved settings to test instead of the saved ones. */
+  rules?: Rule[]
+  crawlers?: CrawlersConfig
 }
 
 export interface TestResult {
@@ -413,6 +486,7 @@ export interface TestResult {
   action: Action
   difficulty: number
   reason: string
+  verification?: { crawler: string; verdict: 'verified' | 'fake' | 'unverifiable' }
 }
 
 export interface RulesFile {

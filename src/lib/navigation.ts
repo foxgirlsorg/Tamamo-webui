@@ -30,13 +30,13 @@ export const NAV_GROUPS: NavGroup[] = ['monitor', 'configure', 'admin']
 /** Every admin screen, in sidebar order within each group. */
 export const NAV_ITEMS: NavItem[] = [
   { key: 'overview', path: '/overview', icon: LayoutDashboard, group: 'monitor' },
-  { key: 'sites', path: '/sites', icon: Globe, group: 'monitor' },
   { key: 'activity', path: '/activity', icon: Activity, group: 'monitor' },
   { key: 'protection', path: '/protection', icon: Shield, group: 'configure' },
   { key: 'rules', path: '/rules', icon: ListChecks, group: 'configure' },
-  { key: 'modules', path: '/modules', icon: Puzzle, group: 'configure' },
   { key: 'page', path: '/page', icon: Paintbrush, group: 'configure' },
-  { key: 'server', path: '/server', icon: Server, group: 'configure' },
+  { key: 'sites', path: '/sites', icon: Globe, group: 'configure' },
+  { key: 'modules', path: '/modules', icon: Puzzle, group: 'configure' },
+  { key: 'server', path: '/server', icon: Server, group: 'admin' },
   { key: 'security', path: '/security', icon: Lock, group: 'admin' },
   { key: 'settings', path: '/settings', icon: Settings, group: 'admin' },
   { key: 'about', path: '/about', icon: Info, group: 'admin' },

@@ -2,6 +2,7 @@ import type {
   AppState,
   ConfigResponse,
   Config,
+  CrawlersResponse,
   ModulesResponse,
   PreviewRequest,
   RulesFile,
@@ -115,7 +116,11 @@ export const api = {
   changePassword: (body: { current: string; new_username?: string; new_password?: string }) =>
     request<{ ok: boolean; username: string }>('POST', '/api/password', { body }),
   rotateSecret: () => request<{ ok: boolean }>('POST', '/api/secret/rotate'),
-  disableAdmin: () => request<{ ok: boolean }>('POST', '/api/admin/disable'),
+
+  // ---- verified crawlers ---------------------------------------------------
+  getCrawlers: () => request<CrawlersResponse>('GET', '/api/crawlers'),
+  /** Fetches every saved list now. */
+  refreshCrawlers: () => request<CrawlersResponse>('POST', '/api/crawlers/refresh'),
 
   // ---- config --------------------------------------------------------------
   getConfig: () => request<ConfigResponse>('GET', '/api/config'),
