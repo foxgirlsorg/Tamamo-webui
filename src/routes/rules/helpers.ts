@@ -21,6 +21,7 @@ export function emptyMatch(): Match {
 export function normalizeRule(r: Rule): Rule {
   return {
     ...r,
+    challenge: r.challenge ?? '',
     difficulty: r.difficulty ?? 0,
     note: r.note ?? '',
     verify: !!r.verify,
@@ -36,7 +37,7 @@ export function normalizeRule(r: Rule): Rule {
 }
 
 export function mkRule(name: string, action: Action): Rule {
-  return { id: newId(), name, enabled: true, action, difficulty: 0, match: emptyMatch(), note: '', verify: false }
+  return { id: newId(), name, enabled: true, action, challenge: '', difficulty: 0, match: emptyMatch(), note: '', verify: false }
 }
 
 /** Counts a list with the plural keys rules.count.<key>_one/_other. */

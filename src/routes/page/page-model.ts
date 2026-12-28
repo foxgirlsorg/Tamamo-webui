@@ -11,7 +11,7 @@ export const PAGE_STATES: PageState[] = ['checking', 'success', 'denied', 'error
 export const LABEL_GROUPS: { group: 'progress' | 'browser' | 'server'; keys: (keyof Labels)[] }[] = [
   {
     group: 'progress',
-    keys: ['difficulty', 'speed', 'time', 'progress', 'seconds', 'minutes', 'hash_rate', 'hash_rate_k', 'hash_rate_m', 'mascot_alt'],
+    keys: ['difficulty', 'speed', 'time', 'progress', 'seconds', 'minutes', 'hash_rate', 'hash_rate_k', 'hash_rate_m', 'mascot_alt', 'confirm_label', 'confirm_message'],
   },
   {
     group: 'browser',
@@ -19,7 +19,7 @@ export const LABEL_GROUPS: { group: 'progress' | 'browser' | 'server'; keys: (ke
   },
   {
     group: 'server',
-    keys: ['bad_request', 'challenge_invalid', 'challenge_wrong_site', 'challenge_expired', 'challenge_wrong_client', 'proof_wrong', 'challenge_used', 'upstream_missing', 'upstream_down'],
+    keys: ['bad_request', 'challenge_invalid', 'challenge_wrong_site', 'challenge_expired', 'challenge_wrong_client', 'proof_wrong', 'challenge_used', 'browser_failed', 'upstream_missing', 'upstream_down'],
   },
 ]
 

@@ -28,6 +28,8 @@ const EMPTY_LABELS: Labels = {
   hash_rate_k: '',
   hash_rate_m: '',
   mascot_alt: '',
+  confirm_label: '',
+  confirm_message: '',
   cookies_disabled: '',
   browser_too_old: '',
   data_missing: '',
@@ -42,6 +44,7 @@ const EMPTY_LABELS: Labels = {
   challenge_wrong_client: '',
   proof_wrong: '',
   challenge_used: '',
+  browser_failed: '',
   upstream_missing: '',
   upstream_down: '',
 }
@@ -53,6 +56,7 @@ function normalizeLabels(labels: Partial<Labels> | undefined): Labels {
 function normalizeRules(rules: Rule[] | undefined): Rule[] {
   return (rules ?? []).map((r) => ({
     ...r,
+    challenge: r.challenge ?? '',
     note: r.note ?? '',
     verify: !!r.verify,
     match: {

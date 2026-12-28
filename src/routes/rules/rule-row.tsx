@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { getAtPath, setAtPath } from '@/lib/config'
@@ -241,6 +242,22 @@ export function RuleRow({
                 </Field>
               )}
             </div>
+
+            {rule.action === 'challenge' ? (
+              <Field id={`${fieldId}-challenge`} label={t('protection.challenge')}>
+                <Select value={rule.challenge || 'site'} onValueChange={(v) => update('challenge', v === 'site' ? '' : v)}>
+                  <SelectTrigger id={`${fieldId}-challenge`} className="w-full md:w-72">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="site">{t('rules.challengeSite')}</SelectItem>
+                    <SelectItem value="pow">{t('challenge.pow')}</SelectItem>
+                    <SelectItem value="browser">{t('challenge.browser')}</SelectItem>
+                    <SelectItem value="pow+browser">{t('challenge.both')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            ) : null}
 
             <Field id={`${fieldId}-note`} label={t('rules.note')}>
               <Input

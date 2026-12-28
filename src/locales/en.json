@@ -326,6 +326,14 @@
     "defaultRule": "default",
     "loadError": "Couldn't load events"
   },
+  "challenge": {
+    "pow": "Puzzle",
+    "browser": "Browser check",
+    "both": "Both",
+    "powDesc": "The browser solves a hash puzzle. Every visit costs scrapers CPU time.",
+    "browserDesc": "Checks that a real browser is visiting. Most people see nothing; a suspicious visitor gets a checkbox and a puzzle one level harder than the difficulty below.",
+    "bothDesc": "The visitor has to pass the puzzle and the browser check. They run at the same time."
+  },
   "difficulty": {
     "1": {
       "name": "Barely there",
@@ -370,6 +378,7 @@
     "desc": "How hard the check is, and what runs before it.",
     "enabled": "Protect my site",
     "enabledDesc": "When off, Tamamo is a plain reverse proxy: every request goes straight through and no rule runs.",
+    "challenge": "Check type",
     "difficulty": "Difficulty",
     "difficultyDesc": "How much work a browser has to do to prove it is not a bot. Higher numbers stop more bots but make phones wait longer.",
     "difficultyLabel": "Difficulty level",
@@ -471,6 +480,7 @@
       "challenge": "Check — show the checking page",
       "block": "Block — refuse it"
     },
+    "challengeSite": "Same as the site",
     "difficultyOverride": "Difficulty override",
     "difficultyHelp": "0 uses the default ({n}).",
     "difficultyOnlyCheck": "Only used by Check rules.",
@@ -692,6 +702,8 @@
       "hash_rate": "Hash rate (hashes/s)",
       "hash_rate_k": "Hash rate in thousands",
       "hash_rate_m": "Hash rate in millions",
+      "confirm_label": "Checkbox label",
+      "confirm_message": "Message above the checkbox",
       "mascot_alt": "Mascot description (alt text)",
       "cookies_disabled": "Cookies are turned off",
       "browser_too_old": "Browser too old",
@@ -708,6 +720,7 @@
       "challenge_expired": "Check expired",
       "challenge_wrong_client": "Check from another browser or network",
       "proof_wrong": "Wrong answer",
+      "browser_failed": "Browser check failed",
       "challenge_used": "Check already used",
       "upstream_missing": "No upstream configured",
       "upstream_down": "Upstream unreachable"

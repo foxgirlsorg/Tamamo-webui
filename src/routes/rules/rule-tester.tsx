@@ -181,6 +181,11 @@ function Result({ result: r, rules }: { result: TestResult; rules: Rule[] }) {
       <p className="mt-1 text-[13px] text-foreground">
         {r.rule ? t('tester.byRule', { n: at + 1, name: r.rule.name }) : t('tester.noMatch')} {note}
       </p>
+      {r.challenge ? (
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          {t('protection.challenge')}: {t(`challenge.${r.challenge === 'pow+browser' ? 'both' : r.challenge}`)}
+        </p>
+      ) : null}
     </div>
   )
 }

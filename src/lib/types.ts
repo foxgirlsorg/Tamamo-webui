@@ -26,8 +26,12 @@ export interface AppState {
 
 // ---- protection, rules, match -----------------------------------------------
 
+/** What a checked visitor has to pass. */
+export type Challenge = 'pow' | 'browser' | 'pow+browser'
+
 export interface Protection {
   enabled: boolean
+  challenge: Challenge
   difficulty: number
   default_action: Action
   pass_hours: number
@@ -114,6 +118,8 @@ export interface Rule {
   name: string
   enabled: boolean
   action: Action
+  /** "" uses the site's protection.challenge. */
+  challenge: Challenge | ''
   difficulty: number
   match: Match
   note: string
@@ -158,6 +164,8 @@ export interface Labels {
   hash_rate_k: string
   hash_rate_m: string
   mascot_alt: string
+  confirm_label: string
+  confirm_message: string
   cookies_disabled: string
   browser_too_old: string
   data_missing: string
@@ -172,6 +180,7 @@ export interface Labels {
   challenge_wrong_client: string
   proof_wrong: string
   challenge_used: string
+  browser_failed: string
   upstream_missing: string
   upstream_down: string
 }
@@ -481,9 +490,11 @@ export interface TestRequest {
 }
 
 export interface TestResult {
-  rule: { id: string; name: string; action: Action; difficulty: number } | null
+  rule: { id: string; name: string; action: Action; challenge: Challenge | ''; difficulty: number } | null
   site: { id: string; name: string }
   action: Action
+  /** "" unless the action is "challenge". */
+  challenge: Challenge | ''
   difficulty: number
   reason: string
   verification?: { crawler: string; verdict: 'verified' | 'fake' | 'unverifiable' }

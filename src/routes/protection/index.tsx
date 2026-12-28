@@ -13,7 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { getAtPath, setAtPath } from '@/lib/config'
 import { useDraft, useScope } from '@/lib/draft-context'
 import { formatNumber } from '@/lib/i18n'
-import type { Protection } from '@/lib/types'
+import type { Challenge, Protection } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 import { RequestPath } from './request-path'
@@ -143,7 +143,25 @@ export function ProtectionPage() {
 
           <Panel title={t('protection.check')} desc={t('protection.checkDesc')}>
             <div className="grid gap-8 lg:grid-cols-2">
-              <Difficulty level={p.difficulty} onChange={(v) => set('difficulty', v)} />
+              <div className="space-y-6">
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">{t('protection.challenge')}</p>
+                  <Segmented<Challenge>
+                    label={t('protection.challenge')}
+                    value={p.challenge}
+                    onChange={(v) => set('challenge', v)}
+                    options={[
+                      { value: 'pow', label: t('challenge.pow') },
+                      { value: 'browser', label: t('challenge.browser') },
+                      { value: 'pow+browser', label: t('challenge.both') },
+                    ]}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t(p.challenge === 'pow' ? 'challenge.powDesc' : p.challenge === 'browser' ? 'challenge.browserDesc' : 'challenge.bothDesc')}
+                  </p>
+                </div>
+                <Difficulty level={p.difficulty} onChange={(v) => set('difficulty', v)} />
+              </div>
               <div className="space-y-5">
                 <div className="space-y-2">
                   <p className="text-sm font-medium">{t('protection.passHours')}</p>
