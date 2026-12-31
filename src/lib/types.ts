@@ -84,6 +84,16 @@ export interface RateLimit {
   action: 'block' | 'challenge'
   ipv6_prefix: number
   max_ips: number
+  paths: PathLimit[]
+  /** Minutes an address stays blocked after ban_after refused requests; 0 never. */
+  ban_minutes: number
+  ban_after: number
+}
+
+export interface PathLimit {
+  path: string
+  requests: number
+  window_seconds: number
 }
 
 export type OnError = 'continue' | 'challenge' | 'block'
@@ -125,6 +135,8 @@ export interface Rule {
   note: string
   /** Crawlers named in the user agent must also connect from their own addresses. */
   verify: boolean
+  /** Requests one address may make through this rule; requests 0 is no limit. */
+  limit?: { requests: number; window_seconds: number }
 }
 
 // ---- checking page ----------------------------------------------------------

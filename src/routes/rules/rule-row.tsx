@@ -259,6 +259,32 @@ export function RuleRow({
               </Field>
             ) : null}
 
+            {rule.action !== 'block' ? (
+              <div className="grid items-start gap-4 md:grid-cols-2">
+                <Field id={`${fieldId}-limit`} label={t('rules.limit')} help={t('rules.limitHelp')}>
+                  <NumberField
+                    id={`${fieldId}-limit`}
+                    value={rule.limit?.requests ?? 0}
+                    min={0}
+                    max={1_000_000}
+                    onChange={(v) => update('limit', { window_seconds: rule.limit?.window_seconds || 60, requests: v })}
+                  />
+                </Field>
+                {rule.limit?.requests ? (
+                  <Field id={`${fieldId}-limit-window`} label={t('rules.limitWindow')}>
+                    <NumberField
+                      id={`${fieldId}-limit-window`}
+                      value={rule.limit.window_seconds}
+                      min={1}
+                      max={86400}
+                      suffix={t('unit.seconds')}
+                      onChange={(v) => update('limit.window_seconds', v)}
+                    />
+                  </Field>
+                ) : null}
+              </div>
+            ) : null}
+
             <Field id={`${fieldId}-note`} label={t('rules.note')}>
               <Input
                 id={`${fieldId}-note`}

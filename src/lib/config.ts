@@ -92,6 +92,9 @@ const DEFAULT_RATE_LIMIT: RateLimit = {
   action: 'block',
   ipv6_prefix: 64,
   max_ips: 100000,
+  paths: [],
+  ban_minutes: 0,
+  ban_after: 10,
 }
 
 function normalizeProtection(p: Protection): Protection {
@@ -106,7 +109,7 @@ function normalizeProtection(p: Protection): Protection {
       ban_hours: p?.honeypot?.ban_hours ?? 0,
     },
     bypass_headers: p?.bypass_headers ?? [],
-    rate_limit: { ...DEFAULT_RATE_LIMIT, ...p?.rate_limit },
+    rate_limit: { ...DEFAULT_RATE_LIMIT, ...p?.rate_limit, paths: p?.rate_limit?.paths ?? [] },
     webhooks: p?.webhooks ?? [],
   }
 }

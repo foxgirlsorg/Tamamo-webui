@@ -1,7 +1,7 @@
 import './i18n'
 
 import { useState } from 'react'
-import { ChevronRight, Eye, EyeOff, Info, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { ChevronRight, Eye, EyeOff, Info, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Field, NumberField } from '@/components/fields'
@@ -279,6 +279,76 @@ export function RateFields({ rate, edit }: { rate: RateLimit; edit: ChecksProps[
                 window: formatWindow(lang, rate.window_seconds),
               })}
             </p>
+
+            <div className="space-y-2">
+              <h4 className="text-sm font-medium">{t('checks.rate.paths')}</h4>
+              <p className="text-xs text-muted-foreground">{t('checks.rate.pathsHelp')}</p>
+              {rate.paths.map((l, i) => (
+                <div key={i} className="grid grid-cols-[1fr_auto] items-center gap-2 md:grid-cols-[1fr_8rem_10rem_auto]">
+                  <Input
+                    className="col-span-2 font-mono md:col-span-1"
+                    value={l.path}
+                    placeholder="/login"
+                    aria-label={t('checks.rate.path')}
+                    onChange={(e) => {
+                      const v = e.currentTarget.value
+                      edit((p) => void (p.rate_limit.paths[i].path = v))
+                    }}
+                  />
+                  <NumberField
+                    aria-label={t('checks.rate.requests')}
+                    value={l.requests}
+                    min={1}
+                    max={1_000_000}
+                    onChange={(v) => edit((p) => void (p.rate_limit.paths[i].requests = v))}
+                  />
+                  <NumberField
+                    aria-label={t('checks.rate.window')}
+                    value={l.window_seconds}
+                    min={1}
+                    max={86400}
+                    suffix={t('unit.seconds')}
+                    onChange={(v) => edit((p) => void (p.rate_limit.paths[i].window_seconds = v))}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('checks.rate.removePath')}
+                    onClick={() => edit((p) => void p.rate_limit.paths.splice(i, 1))}
+                  >
+                    <X aria-hidden />
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => edit((p) => void p.rate_limit.paths.push({ path: '/login', requests: 10, window_seconds: 60 }))}
+              >
+                <Plus aria-hidden />
+                {t('checks.rate.addPath')}
+              </Button>
+            </div>
+
+            <div className="grid items-start gap-5 md:grid-cols-2">
+              <Field id="rate-ban" label={t('checks.rate.ban')} help={t('checks.rate.banHelp')}>
+                <NumberField
+                  id="rate-ban"
+                  value={rate.ban_minutes}
+                  min={0}
+                  max={525600}
+                  suffix={t('checks.rate.minutes')}
+                  onChange={(v) => set('ban_minutes', v)}
+                />
+              </Field>
+              {rate.ban_minutes > 0 ? (
+                <Field id="rate-ban-after" label={t('checks.rate.banAfter')} help={t('checks.rate.banAfterHelp')}>
+                  <NumberField id="rate-ban-after" value={rate.ban_after} min={1} max={10000} onChange={(v) => set('ban_after', v)} />
+                </Field>
+              ) : null}
+            </div>
 
             <Collapsible>
               <CollapsibleTrigger asChild>

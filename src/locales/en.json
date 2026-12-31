@@ -422,6 +422,9 @@
     "passesShort": "The signed cookie a visitor gets after the check."
   },
   "rules": {
+    "limit": "Requests allowed per address",
+    "limitHelp": "0 is no limit. Past it, the rate limit’s action applies (block by default).",
+    "limitWindow": "Within",
     "descShort": "Rules decide what happens to each request.",
     "desc": "Rules decide who gets in without a check, who is checked and who is blocked.",
     "mode": {
